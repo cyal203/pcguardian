@@ -86,6 +86,9 @@ public static class ConfigStore
         c.Widget.Opacity = Math.Clamp(
             c.Widget.Opacity > 0 ? c.Widget.Opacity : 0.9, 0.2, 1.0);
 
+        c.Updates.CheckIntervalHours = Math.Clamp(c.Updates.CheckIntervalHours, 1, 168);
+        c.Updates.LastResult ??= "";
+
         return c;
     }
 

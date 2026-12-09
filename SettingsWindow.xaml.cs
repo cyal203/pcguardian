@@ -9,11 +9,15 @@ namespace PcGuardian;
 public partial class SettingsWindow : Window
 {
     private readonly AppConfig _config;
+    private readonly Func<Task<string>>? _checkUpdates;
 
-    public SettingsWindow(AppConfig config)
+    public SettingsWindow(AppConfig config, Func<Task<string>>? checkUpdates = null)
     {
         InitializeComponent();
         _config = config;
+        _checkUpdates = checkUpdates;
+
+        if (_checkUpdates is null) CheckUpdatesBtn.Visibility = Visibility.Collapsed;
 
         if (App.AppIcon is not null) Icon = App.AppIcon;
 
@@ -64,6 +68,33 @@ public partial class SettingsWindow : Window
         WidgetTop.IsChecked = c.Widget.AlwaysOnTop;
         WidgetOpacity.Value = Math.Clamp(c.Widget.Opacity, 0.2, 1.0) * 100;
         WidgetOpacityText.Text = $"{WidgetOpacity.Value:0}%";
+
+        UpdateEnabled.IsChecked = c.Updates.Enabled;
+        UpdateVersion.Text = $"Versão atual: v{Updater.CurrentVersion}";
+        UpdateStatus.Text = string.IsNullOrWhiteSpace(c.Updates.LastResult)
+            ? "Nunca verificada."
+            : c.Updates.LastResult;
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_checkUpdates is null) return;
+
+        CheckUpdatesBtn.IsEnabled = false;
+        UpdateStatus.Text = "Verificando…";
+
+        try
+        {
+            UpdateStatus.Text = await _checkUpdates();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatus.Text = "Falha na verificação: " + ex.Message;
+        }
+        finally
+        {
+            CheckUpdatesBtn.IsEnabled = true;
+        }
     }
 
     private void WidgetOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -180,6 +211,8 @@ public partial class SettingsWindow : Window
         _config.Widget.Enabled = WidgetEnabled.IsChecked == true;
         _config.Widget.AlwaysOnTop = WidgetTop.IsChecked == true;
         _config.Widget.Opacity = Math.Clamp(WidgetOpacity.Value / 100.0, 0.2, 1.0);
+
+        _config.Updates.Enabled = UpdateEnabled.IsChecked == true;
 
         ConfigStore.Normalize(_config);
 

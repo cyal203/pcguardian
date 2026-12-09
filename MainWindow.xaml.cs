@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using PcGuardian.Controls;
 using PcGuardian.Core;
 using PcGuardian.Ui;
@@ -33,6 +34,12 @@ public partial class MainWindow : Window
     private bool _trayHintShown;
     private bool _deepCleanOpen;
 
+    private readonly UpdateService _updates = new();
+    private readonly SemaphoreSlim _updateGate = new(1, 1);
+    private DispatcherTimer? _updateTimer;
+    private bool _updatesStarted;
+    private bool _updateApplied;
+
     private static readonly Brush RamBrush = Freeze(0x38, 0xBD, 0xF8);
     private static readonly Brush CpuBrush = Freeze(0xFB, 0x92, 0x3C);
     private static readonly Brush DiskBrush = Freeze(0xA7, 0x8B, 0xFA);
@@ -55,6 +62,7 @@ public partial class MainWindow : Window
         Icon = _tray.WindowIcon;
         HeaderIcon.Source = _tray.WindowIcon;
         _tray.UpdateWidgetState(_config.Widget.Enabled);
+        VersionText.Text = "v" + Updater.CurrentVersion;
 
         SyncFromConfig();
         HookToggles();
@@ -294,6 +302,129 @@ public partial class MainWindow : Window
         _tray?.UpdateWidgetState(_widget is { IsVisible: true });
     }
 
+    // ---------------------------------------------------------------- atualizações
+
+    /// <summary>Inicia a verificação periódica (chamado uma vez pelo App).</summary>
+    public void StartUpdates()
+    {
+        if (_updatesStarted) return;
+        _updatesStarted = true;
+
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        _updateTimer.Tick += (_, _) => _ = MaybeCheckUpdatesAsync();
+        _updateTimer.Start();
+
+        _ = DelayedFirstCheckAsync();
+    }
+
+    private async Task DelayedFirstCheckAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(12));
+            if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+            await Dispatcher.InvokeAsync(() => _ = MaybeCheckUpdatesAsync());
+        }
+        catch
+        {
+            // encerrando
+        }
+    }
+
+    private async Task MaybeCheckUpdatesAsync()
+    {
+        if (_updateApplied || !_config.Updates.Enabled) return;
+
+        var last = _config.Updates.LastCheckUtc;
+        var interval = TimeSpan.FromHours(Math.Clamp(_config.Updates.CheckIntervalHours, 1, 168));
+
+        if (last is not null && DateTime.UtcNow - last.Value < interval) return;
+
+        await CheckUpdatesAsync(manual: false);
+    }
+
+    /// <summary>
+    /// Consulta o GitHub Releases, baixa e aplica a versão nova. Devolve um texto
+    /// para a tela de configurações (verificação manual).
+    /// </summary>
+    public async Task<string> CheckUpdatesAsync(bool manual)
+    {
+        if (_updateApplied) return "Atualização já aplicada — reiniciando.";
+
+        if (!await _updateGate.WaitAsync(0))
+            return "Já existe uma verificação de atualização em andamento.";
+
+        try
+        {
+            _config.Updates.LastCheckUtc = DateTime.UtcNow;
+
+            UpdateInfo? info;
+            try
+            {
+                info = await _updates.CheckAsync(CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                return Finish($"Não foi possível verificar agora: {ex.Message}");
+            }
+
+            if (info is null)
+                return Finish($"Você está na versão mais recente (v{Updater.CurrentVersion}).");
+
+            AddLog($"Atualização v{info.Version} encontrada. Baixando…", BlueBrush);
+
+            string file;
+            try
+            {
+                file = await _updates.DownloadAsync(info, null, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                return Finish($"Não foi possível baixar a atualização v{info.Version}: {ex.Message}");
+            }
+
+            if (!Updater.TryApply(file, App.ReleaseSingleInstanceForUpdate, out var error))
+            {
+                return Finish(
+                    $"A atualização v{info.Version} foi baixada, mas não pôde ser aplicada: {error}. " +
+                    $"Baixe manualmente em {info.ReleaseUrl}");
+            }
+
+            _updateApplied = true;
+            _config.Updates.LastResult = $"Atualizado para v{info.Version}.";
+            ConfigStore.Save(_config);
+
+            AddLog($"Atualizado para v{info.Version}. Reiniciando…", OkBrush);
+            _tray?.ShowBalloon("Guardião atualizado",
+                $"Versão v{info.Version} instalada. Reiniciando…");
+
+            await Task.Delay(1200);
+            ExitApp();
+            return _config.Updates.LastResult;
+        }
+        finally
+        {
+            _updateGate.Release();
+        }
+
+        string Finish(string message)
+        {
+            _config.Updates.LastResult = message;
+            ConfigStore.Save(_config);
+
+            if (manual) AddLog(message, MutedBrush);
+            return message;
+        }
+    }
+
+    /// <summary>Aviso exibido quando o app foi reiniciado por uma atualização.</summary>
+    public void ShowUpdatedNotice()
+    {
+        AddLog($"Atualizado para v{Updater.CurrentVersion}.", OkBrush);
+        _tray?.ShowBalloon("Guardião de Recursos",
+            $"Atualizado para v{Updater.CurrentVersion}.");
+    }
+
     private void ToggleAutomation()
     {
         _engine.AutomationEnabled = !_engine.AutomationEnabled;
@@ -308,7 +439,7 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var dialog = new SettingsWindow(_config) { Owner = this };
+        var dialog = new SettingsWindow(_config, () => CheckUpdatesAsync(manual: true)) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
         ConfigStore.Save(_config);
@@ -503,6 +634,7 @@ public partial class MainWindow : Window
         _engine.SampleReady -= OnSample;
         _engine.Optimized -= OnOptimized;
         _engine.Notice -= OnNotice;
+        _updateTimer?.Stop();
         _widget?.Close();
         _widget = null;
         _tray?.Dispose();
@@ -541,6 +673,7 @@ public partial class MainWindow : Window
     private void ExitApp()
     {
         _exiting = true;
+        _updateTimer?.Stop();
         _engine.Dispose();
         _tray?.Dispose();
         Application.Current.Shutdown();

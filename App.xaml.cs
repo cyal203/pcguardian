@@ -62,6 +62,7 @@ public partial class App : Application
         MainWindow = window;
 
         var cleanup = e.Args.Any(a => a.Equals("--cleanup", StringComparison.OrdinalIgnoreCase));
+        var updated = e.Args.Any(a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase));
         var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) || cleanup;
         var startHidden = !forceShow &&
                           (e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
@@ -77,8 +78,33 @@ public partial class App : Application
         if (config.Widget.Enabled)
             window.ShowWidget(persist: false);
 
+        window.StartUpdates();
+
+        if (updated)
+            Dispatcher.BeginInvoke(window.ShowUpdatedNotice);
+
         if (cleanup)
             Dispatcher.BeginInvoke(window.OpenDeepClean);
+
+        // Remove sobras de atualizações anteriores (o .old do processo antigo).
+        Task.Run(async () =>
+        {
+            await Task.Delay(5000);
+            Updater.CleanupOldFiles();
+        });
+    }
+
+    /// <summary>
+    /// Libera a instância única antes de abrir o novo executável durante a
+    /// atualização automática (o processo antigo ainda está encerrando).
+    /// </summary>
+    public static void ReleaseSingleInstanceForUpdate()
+    {
+        if (Application.Current is not App app) return;
+
+        try { app._singleInstance?.ReleaseMutex(); } catch { }
+        try { app._singleInstance?.Dispose(); } catch { }
+        app._singleInstance = null;
     }
 
     /// <summary>

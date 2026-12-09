@@ -33,6 +33,8 @@ Também disponível:
   PC estivesse desligado na hora marcada.
 - **Widget na área de trabalho**: os três medidores em uma janela flutuante que você arrasta para
   onde quiser, com transparência ajustável e opção de ficar sempre visível.
+- **Atualização automática** pelo GitHub Releases: baixa o novo executável, confere o SHA-256 e
+  reinicia sozinho.
 - Ícone próprio (`.ico` de 16 a 256 px) na janela, barra de tarefas e bandeja.
 - Ícone na bandeja com menu: abrir painel, otimizar agora, limpeza profunda, pausar, configurações e sair.
 - Início automático com o Windows, direto na bandeja (ativado por padrão).
@@ -100,6 +102,42 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 O resultado fica em `bin\Release\net9.0-windows\win-x64\publish\PcGuardian.exe` (ou em
 `publish-portable\PcGuardian.exe`, no caso do portátil). Também é possível criar um atalho na pasta
 Inicializar ou marcar **Iniciar com o Windows** nas configurações.
+
+## Publicação e atualizações automáticas
+
+O repositório tem dois workflows do GitHub Actions:
+
+- **CI** (`.github/workflows/ci.yml`) — compila em cada push na `main` e em pull requests.
+- **Release** (`.github/workflows/release.yml`) — disparado ao enviar uma tag `v*`. Compila o
+  executável portátil com a versão da tag e anexa o `PcGuardian.exe` à release.
+
+Para lançar uma versão nova:
+
+```powershell
+# atualize <Version> no PcGuardian.csproj (ex.: 1.2.0)
+git add -A
+git commit -m "feat: ..."
+git push
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+O GitHub Actions cria a release sozinho. O app instalado consulta
+`https://api.github.com/repos/cyal203/pcguardian/releases/latest` (a cada 12 horas, por padrão),
+baixa o novo `PcGuardian.exe`, confere o **SHA-256** informado pela release, substitui o executável
+em uso e reinicia sozinho na bandeja.
+
+Detalhes:
+
+- A checagem acontece 12 s após abrir e depois a cada 30 min (só consulta de fato a cada 12 h).
+  Ajustável em **Configurações → Atualizações** (liga/desliga) e no `config.json`
+  (`Updates.CheckIntervalHours`, de 1 a 168).
+- **Verificar agora** nas configurações força a consulta e mostra o resultado.
+- Se a pasta do executável não permitir escrita (ex.: `Program Files`), o app informa e você pode
+  baixar manualmente na página de Releases.
+- Funciona também na versão portátil: o arquivo é trocado ao lado do `.exe` atual, mantendo um
+  backup `PcGuardian.exe.old` que é apagado na inicialização seguinte.
+- Tags de pré-release (`v1.2.0-beta`) são ignoradas pelo `/releases/latest`.
 
 ## Autodiagnóstico
 

@@ -16,6 +16,7 @@ public sealed class AppConfig
     public DiskRule Disk { get; set; } = new();
     public WeeklyCleanupRule WeeklyCleanup { get; set; } = new();
     public WidgetRule Widget { get; set; } = new();
+    public UpdateRule Updates { get; set; } = new();
 
     public AppConfig Clone() =>
         JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this)) ?? new AppConfig();
@@ -117,4 +118,19 @@ public sealed class WidgetRule
     /// <summary>Posição na tela. Nulo = canto inferior direito da área de trabalho.</summary>
     public double? Left { get; set; }
     public double? Top { get; set; }
+}
+
+/// <summary>Atualizações automáticas a partir das Releases do GitHub.</summary>
+public sealed class UpdateRule
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>De quantas em quantas horas procurar uma versão nova.</summary>
+    public int CheckIntervalHours { get; set; } = 12;
+
+    /// <summary>Última verificação (UTC), para não consultar o GitHub a cada minuto.</summary>
+    public DateTime? LastCheckUtc { get; set; }
+
+    /// <summary>Resumo da última verificação (para exibir nas configurações).</summary>
+    public string LastResult { get; set; } = "";
 }
