@@ -65,9 +65,10 @@ public partial class App : Application
         var startup = e.Args.Any(a => a.Equals("--startup", StringComparison.OrdinalIgnoreCase));
         var largeFiles = e.Args.Any(a => a.Equals("--largefiles", StringComparison.OrdinalIgnoreCase));
         var dns = e.Args.Any(a => a.Equals("--dns", StringComparison.OrdinalIgnoreCase));
+        var notes = e.Args.Any(a => a.Equals("--notes", StringComparison.OrdinalIgnoreCase));
         var updated = e.Args.Any(a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase));
         var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) ||
-                        cleanup || startup || largeFiles || dns;
+                        cleanup || startup || largeFiles || dns || notes;
         var startHidden = !forceShow &&
                           (e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
                            || config.StartMinimized);
@@ -98,6 +99,9 @@ public partial class App : Application
 
         if (dns)
             Dispatcher.BeginInvoke(window.FlushDns);
+
+        if (notes)
+            Dispatcher.BeginInvoke(() => window.OpenNotes());
 
         // Remove sobras de atualizações anteriores (o .old do processo antigo).
         Task.Run(async () =>

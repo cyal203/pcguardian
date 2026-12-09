@@ -43,9 +43,11 @@ Também disponível:
   onde quiser, com transparência ajustável e opção de ficar sempre visível.
 - **Atualização automática** pelo GitHub Releases: baixa o novo executável, confere o SHA-256 e
   reinicia sozinho.
+- **Notas de atualização** mostradas ao abrir depois de cada atualização (e reabríveis na bandeja,
+  nas configurações ou com `--notes`), com o que mudou e por quê.
 - Ícone próprio (`.ico` de 16 a 256 px) na janela, barra de tarefas e bandeja.
 - Ícone na bandeja com menu: abrir painel, otimizar agora, limpeza profunda, inicialização do
-  Windows, arquivos grandes, limpar cache DNS, pausar, configurações e sair.
+  Windows, arquivos grandes, limpar cache DNS, novidades da versão, pausar, configurações e sair.
 - Início automático com o Windows, direto na bandeja (ativado por padrão).
 - Reabrir o programa (atalho do Menu Iniciar) traz o painel de volta, mesmo se ele estiver oculto.
 - Histórico em tela e em arquivo.
@@ -148,6 +150,29 @@ Detalhes:
   backup `PcGuardian.exe.old` que é apagado na inicialização seguinte.
 - Tags de pré-release (`v1.2.0-beta`) são ignoradas pelo `/releases/latest`.
 
+### Notas de atualização
+
+Depois de atualizar, o Guardião abre uma janela com **o que mudou** — as notas vêm do texto da
+release publicada no GitHub e ficam guardadas em `%APPDATA%\PcGuardian\novidades.json`.
+
+- A janela abre automaticamente **uma vez** após cada atualização.
+- Pode ser reaberta em **Bandeja → Novidades da versão…**, em **Configurações → Ferramentas** ou com
+  `--notes`.
+- Sem notas salvas (instalação manual, por exemplo), o app busca as notas da tag `vX.Y.Z` no GitHub;
+  sem internet, mostra a mensagem e o link das Releases.
+- O texto aceita Markdown simples: títulos, listas, negrito, `código`, citações e links.
+
+## Como as melhorias entram (pesquisa contínua)
+
+O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
+
+- são acompanhadas fontes oficiais (Microsoft Learn e documentação do Windows) e projetos de
+  referência (BleachBit, CCleaner, Microsoft PC Manager, Process Lasso);
+- só entra o que for **documentado**, **reversível** e **mensurável** — nada de “tweaks” de registro
+  sem respaldo, desativação de serviços ou limpeza destrutiva;
+- cada mudança precisa compilar sem avisos e passar no `--selftest` e no `--scan-cleanup`;
+- o resultado vai para as notas da release, que o app mostra na próxima atualização.
+
 ## Atalhos de linha de comando
 
 | Argumento | Efeito |
@@ -158,7 +183,8 @@ Detalhes:
 | `--startup` | Abre o gerenciador de inicialização |
 | `--largefiles` | Abre a análise de arquivos grandes |
 | `--dns` | Limpa o cache DNS e mostra o resultado |
-| `--updated` | Usado pelo atualizador após reiniciar; mostra o aviso de versão nova |
+| `--notes` | Abre as notas da versão instalada |
+| `--updated` | Usado pelo atualizador após reiniciar; mostra o aviso e as notas da versão |
 
 ## Autodiagnóstico
 
@@ -348,6 +374,7 @@ silenciosamente.
 ```
 %APPDATA%\PcGuardian\config.json     configuração
 %APPDATA%\PcGuardian\atividade.log   histórico das otimizações (rotaciona em 2 MB)
+%APPDATA%\PcGuardian\novidades.json  notas da versão instalada
 %LOCALAPPDATA%\Programs\PcGuardian\  programa instalado
 Assets\app.ico                       ícone do projeto (embutido no .exe)
 HKCU\Software\PcGuardian\DisabledStartup   programas desativados da inicialização
@@ -380,6 +407,8 @@ Core/
   StartupManager.cs   leitura e ativação/desativação de programas de inicialização
   LargeFileScanner.cs análise de disco (maiores arquivos)
   MonitorEngine.cs    laço de monitoramento, histerese, cooldown e eventos
+  UpdateService.cs    verificação/instalação de atualizações + notas da release
+  ReleaseNotes.cs     armazenamento das notas de atualização
   ActionLogger.cs     log em arquivo
   SelfTest.cs         autodiagnóstico (--selftest, --scan-cleanup)
 Controls/
@@ -388,12 +417,14 @@ Controls/
 Ui/
   TrayIcon.cs         ícone e menu da bandeja
   ViewModels.cs       linhas de processo, histórico e limpeza
+  MarkdownView.cs     renderização das notas de release em WPF
 MainWindow.xaml(.cs)  painel principal
 WidgetWindow.xaml(.cs) widget flutuante com os medidores
 SettingsWindow.xaml   configurações + ferramentas
 DeepCleanWindow.xaml  tela de limpeza profunda
 StartupWindow.xaml    gerenciador de inicialização
 LargeFilesWindow.xaml análise de arquivos grandes
+NotesWindow.xaml      notas da versão (o que mudou)
 ```
 
 ## Licença

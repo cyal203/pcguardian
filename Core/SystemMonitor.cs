@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace PcGuardian.Core;
 
-public sealed record ProcessSample(int Pid, string Name, double RamMb, double CpuPercent, bool Responding);
+public sealed record ProcessSample(int Pid, string Name, double RamMb, double CpuPercent);
 
 public sealed class SystemSnapshot
 {
@@ -171,8 +171,7 @@ public sealed class SystemMonitor
                     pid,
                     SafeName(process),
                     process.WorkingSet64 / Mb,
-                    cpuPercent,
-                    SafeResponding(process)));
+                    cpuPercent));
             }
             catch
             {
@@ -194,11 +193,5 @@ public sealed class SystemMonitor
     {
         try { return process.ProcessName; }
         catch { return $"pid {process.Id}"; }
-    }
-
-    private static bool SafeResponding(Process process)
-    {
-        try { return process.Responding; }
-        catch { return true; }
     }
 }

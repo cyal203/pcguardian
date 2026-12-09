@@ -104,6 +104,9 @@ public partial class SettingsWindow : Window
     private void OpenLargeFiles_Click(object sender, RoutedEventArgs e) =>
         new LargeFilesWindow { Owner = this }.ShowDialog();
 
+    private void OpenNotes_Click(object sender, RoutedEventArgs e) =>
+        new NotesWindow { Owner = this }.ShowDialog();
+
     private void FlushDns_Click(object sender, RoutedEventArgs e)
     {
         var ok = NativeMethods.FlushDnsCache();

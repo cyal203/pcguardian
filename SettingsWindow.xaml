@@ -105,6 +105,22 @@
                                     FontSize="11.5" Padding="10,6" Click="FlushDns_Click"
                                     VerticalAlignment="Center" />
                         </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Notas de atualização" FontSize="12.5" />
+                                <TextBlock Text="Veja o que mudou e por que cada ajuste foi feito"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Ver notas…"
+                                    FontSize="11.5" Padding="10,6" Click="OpenNotes_Click"
+                                    VerticalAlignment="Center" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 

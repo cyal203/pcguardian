@@ -10,7 +10,9 @@ public sealed record UpdateInfo(
     string Version,
     string DownloadUrl,
     string ReleaseUrl,
-    string? Digest);
+    string? Digest,
+    string Title = "",
+    string Notes = "");
 
 /// <summary>
 /// Consulta as Releases do repositório no GitHub e baixa o executável mais recente.
@@ -76,8 +78,42 @@ public sealed class UpdateService
             Format(latest),
             download,
             releaseUrl ?? $"https://github.com/{Repository}/releases/latest",
-            digest);
+            digest,
+            ReadString(root, "name"),
+            ReadString(root, "body"));
     }
+
+    /// <summary>
+    /// Busca as notas publicadas para uma versão específica (<c>vX.Y.Z</c>).
+    /// Devolve nulo quando a release/tag não existe ou não tem texto.
+    /// </summary>
+    public async Task<ReleaseNotes?> FetchNotesAsync(string version, CancellationToken token)
+    {
+        var tag = "v" + version.TrimStart('v', 'V');
+        var url = $"https://api.github.com/repos/{Repository}/releases/tags/{tag}";
+
+        using var response = await Http.GetAsync(url, token);
+        if (!response.IsSuccessStatusCode) return null;
+
+        await using var stream = await response.Content.ReadAsStreamAsync(token);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: token);
+
+        var root = document.RootElement;
+        var body = ReadString(root, "body");
+        if (string.IsNullOrWhiteSpace(body)) return null;
+
+        return new ReleaseNotes
+        {
+            Version = version.TrimStart('v', 'V'),
+            Title = ReadString(root, "name"),
+            Url = ReadString(root, "html_url"),
+            Body = body,
+            SavedUtc = DateTime.UtcNow
+        };
+    }
+
+    private static string ReadString(JsonElement element, string property) =>
+        element.TryGetProperty(property, out var value) ? value.GetString() ?? "" : "";
 
     /// <summary>Baixa o executável para a pasta temporária e devolve o caminho local.</summary>
     public async Task<string> DownloadAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken token)

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private bool _deepCleanOpen;
     private bool _startupOpen;
     private bool _largeFilesOpen;
+    private bool _notesOpen;
 
     private readonly UpdateService _updates = new();
     private readonly SemaphoreSlim _updateGate = new(1, 1);
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
 
         _tray = new TrayIcon(ShowFromTray, () => _engine.OptimizeNow(), OpenDeepClean,
             OpenStartup, OpenLargeFiles, FlushDns,
-            ToggleWidget, ToggleAutomation, OpenSettings, ExitApp);
+            ToggleWidget, ToggleAutomation, OpenSettings, ExitApp, () => OpenNotes());
         Icon = _tray.WindowIcon;
         HeaderIcon.Source = _tray.WindowIcon;
         _tray.UpdateWidgetState(_config.Widget.Enabled);
@@ -124,14 +125,20 @@ public partial class MainWindow : Window
         Push(_ramHistory, snapshot.RamPercent);
         Push(_diskHistory, snapshot.DiskUsedPercent);
 
-        Chart.SetSeries(new[]
+        // Painel oculto na bandeja: o gráfico e a lista de processos não são vistos
+        // por ninguém — deixar de redesenhá-los a cada segundo economiza CPU.
+        if (IsVisible)
         {
-            new HistoryChart.Series("CPU", Color.FromRgb(0xFB, 0x92, 0x3C), _cpuHistory.ToArray(), _config.Cpu.Threshold),
-            new HistoryChart.Series("RAM", Color.FromRgb(0x38, 0xBD, 0xF8), _ramHistory.ToArray(), _config.Ram.Threshold),
-            new HistoryChart.Series("Disco", Color.FromRgb(0xA7, 0x8B, 0xFA), _diskHistory.ToArray(), _config.Disk.Threshold)
-        });
+            Chart.SetSeries(new[]
+            {
+                new HistoryChart.Series("CPU", Color.FromRgb(0xFB, 0x92, 0x3C), _cpuHistory.ToArray(), _config.Cpu.Threshold),
+                new HistoryChart.Series("RAM", Color.FromRgb(0x38, 0xBD, 0xF8), _ramHistory.ToArray(), _config.Ram.Threshold),
+                new HistoryChart.Series("Disco", Color.FromRgb(0xA7, 0x8B, 0xFA), _diskHistory.ToArray(), _config.Disk.Threshold)
+            });
 
-        UpdateProcesses(snapshot);
+            UpdateProcesses(snapshot);
+        }
+
         RenderStatus();
     }
 
@@ -455,6 +462,18 @@ public partial class MainWindow : Window
                 return Finish($"Não foi possível baixar a atualização v{info.Version}: {ex.Message}");
             }
 
+            // Guarda as notas antes de reiniciar: o processo novo as mostra ao abrir.
+            if (!string.IsNullOrWhiteSpace(info.Notes))
+            {
+                ReleaseNotesStore.Save(new ReleaseNotes
+                {
+                    Version = info.Version,
+                    Title = info.Title,
+                    Url = info.ReleaseUrl,
+                    Body = info.Notes
+                });
+            }
+
             if (!Updater.TryApply(file, App.ReleaseSingleInstanceForUpdate, out var error))
             {
                 return Finish(
@@ -495,6 +514,41 @@ public partial class MainWindow : Window
         AddLog($"Atualizado para v{Updater.CurrentVersion}.", OkBrush);
         _tray?.ShowBalloon("Guardião de Recursos",
             $"Atualizado para v{Updater.CurrentVersion}.");
+
+        if (ReleaseNotesStore.ShouldAutoShow(Updater.CurrentVersion))
+            Dispatcher.BeginInvoke(() => OpenNotes(auto: true));
+    }
+
+    /// <summary>
+    /// Abre as notas da versão instalada. Com <paramref name="auto"/>, marca que
+    /// elas já foram mostradas depois da atualização.
+    /// </summary>
+    public void OpenNotes(bool auto = false)
+    {
+        if (Dispatcher.HasShutdownStarted || _notesOpen) return;
+
+        _notesOpen = true;
+
+        try
+        {
+            var dialog = new NotesWindow(auto);
+
+            if (IsVisible)
+            {
+                dialog.Owner = this;
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _notesOpen = false;
+        }
     }
 
     private void ToggleAutomation()
