@@ -1,0 +1,593 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using PcGuardian.Controls;
+using PcGuardian.Core;
+using PcGuardian.Ui;
+
+namespace PcGuardian;
+
+public partial class MainWindow : Window
+{
+    private const int HistorySize = 90;
+
+    private readonly AppConfig _config;
+    private readonly MonitorEngine _engine;
+
+    private readonly ObservableCollection<ProcRow> _rows = new();
+    private readonly Dictionary<int, ProcRow> _rowMap = new();
+    private readonly ObservableCollection<LogItem> _log = new();
+
+    private readonly List<double> _cpuHistory = new();
+    private readonly List<double> _ramHistory = new();
+    private readonly List<double> _diskHistory = new();
+
+    private TrayIcon? _tray;
+    private WidgetWindow? _widget;
+    private SystemSnapshot? _last;
+    private bool _exiting;
+    private bool _syncing;
+    private bool _trayHintShown;
+    private bool _deepCleanOpen;
+
+    private static readonly Brush RamBrush = Freeze(0x38, 0xBD, 0xF8);
+    private static readonly Brush CpuBrush = Freeze(0xFB, 0x92, 0x3C);
+    private static readonly Brush DiskBrush = Freeze(0xA7, 0x8B, 0xFA);
+    private static readonly Brush MutedBrush = Freeze(0x94, 0xA3, 0xB8);
+    private static readonly Brush FailBrush = Freeze(0xEF, 0x44, 0x44);
+    private static readonly Brush OkBrush = Freeze(0x22, 0xC5, 0x5E);
+
+    public MainWindow(AppConfig config, MonitorEngine engine)
+    {
+        InitializeComponent();
+
+        _config = config;
+        _engine = engine;
+
+        ProcList.ItemsSource = _rows;
+        LogList.ItemsSource = _log;
+
+        _tray = new TrayIcon(ShowFromTray, () => _engine.OptimizeNow(), OpenDeepClean,
+            ToggleWidget, ToggleAutomation, OpenSettings, ExitApp);
+        Icon = _tray.WindowIcon;
+        HeaderIcon.Source = _tray.WindowIcon;
+        _tray.UpdateWidgetState(_config.Widget.Enabled);
+
+        SyncFromConfig();
+        HookToggles();
+
+        if (!MonitorEngine.IsElevated) AdminBtn.Visibility = Visibility.Visible;
+
+        _engine.SampleReady += OnSample;
+        _engine.Optimized += OnOptimized;
+        _engine.Notice += OnNotice;
+
+        Loaded += OnLoaded;
+        Closing += OnClosing;
+        StateChanged += OnStateChanged;
+        Closed += OnClosed;
+
+        AddLog("Monitor iniciado.", MutedBrush);
+        AddLog($"Limites: RAM {_config.Ram.Threshold:0}% · CPU {_config.Cpu.Threshold:0}% · " +
+               $"Disco {_config.Disk.Threshold:0}%.", MutedBrush);
+
+        RenderStatus();
+    }
+
+    // ---------------------------------------------------------------- eventos do motor
+
+    private void OnSample(SystemSnapshot snapshot)
+    {
+        _last = snapshot;
+
+        if (!Dispatcher.CheckAccess())
+        {
+            Post(() => UpdateUi(snapshot));
+            return;
+        }
+
+        UpdateUi(snapshot);
+    }
+
+    private void Post(Action action)
+    {
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished) return;
+        Dispatcher.BeginInvoke(action);
+    }
+
+    private void UpdateUi(SystemSnapshot snapshot)
+    {
+        CpuGauge.Value = snapshot.CpuPercent;
+        RamGauge.Value = snapshot.RamPercent;
+        DiskGauge.Value = snapshot.DiskUsedPercent;
+
+        CpuInfo.Text = $"{snapshot.CpuCores} núcleos · limite {_config.Cpu.Threshold:0}%";
+        RamInfo.Text = $"{snapshot.RamUsedMb / 1024:F1} / {snapshot.RamTotalMb / 1024:F1} GB · " +
+                       $"limite {_config.Ram.Threshold:0}%";
+        DiskInfo.Text = $"{snapshot.DiskFreeGb:F1} GB livres · limite {_config.Disk.Threshold:0}%";
+
+        Push(_cpuHistory, snapshot.CpuPercent);
+        Push(_ramHistory, snapshot.RamPercent);
+        Push(_diskHistory, snapshot.DiskUsedPercent);
+
+        Chart.SetSeries(new[]
+        {
+            new HistoryChart.Series("CPU", Color.FromRgb(0xFB, 0x92, 0x3C), _cpuHistory.ToArray(), _config.Cpu.Threshold),
+            new HistoryChart.Series("RAM", Color.FromRgb(0x38, 0xBD, 0xF8), _ramHistory.ToArray(), _config.Ram.Threshold),
+            new HistoryChart.Series("Disco", Color.FromRgb(0xA7, 0x8B, 0xFA), _diskHistory.ToArray(), _config.Disk.Threshold)
+        });
+
+        UpdateProcesses(snapshot);
+        RenderStatus();
+    }
+
+    private static void Push(List<double> history, double value)
+    {
+        history.Add(value);
+        if (history.Count > HistorySize) history.RemoveAt(0);
+    }
+
+    private void UpdateProcesses(SystemSnapshot snapshot)
+    {
+        ProcCount.Text = $"{snapshot.ProcessCount} em execução";
+
+        var ids = snapshot.TopProcesses.Select(p => p.Pid).ToHashSet();
+        if (!ids.SetEquals(_rowMap.Keys))
+        {
+            _rows.Clear();
+            _rowMap.Clear();
+
+            foreach (var sample in snapshot.TopProcesses.OrderByDescending(p => p.RamMb))
+            {
+                var row = new ProcRow(sample.Pid, sample.Name, sample.RamMb, sample.CpuPercent);
+                _rows.Add(row);
+                _rowMap[sample.Pid] = row;
+            }
+
+            return;
+        }
+
+        foreach (var sample in snapshot.TopProcesses)
+        {
+            if (!_rowMap.TryGetValue(sample.Pid, out var row)) continue;
+            row.RamMb = sample.RamMb;
+            row.CpuPercent = sample.CpuPercent;
+        }
+    }
+
+    private void OnOptimized(OptimizationResult result)
+    {
+        Post(() =>
+        {
+            var brush = result.Success ? BrushFor(result.Metric) : FailBrush;
+            AddLog(result.Headline + " — " + result.Details, brush);
+
+            var summary = $"{result.Headline} · {result.At:HH:mm}";
+            switch (result.Metric)
+            {
+                case "RAM": RamLast.Text = summary; break;
+                case "CPU": CpuLast.Text = summary; break;
+                case "Disco": DiskLast.Text = summary; break;
+                case "Limpeza": DiskLast.Text = summary; break;
+                default:
+                    RamLast.Text = CpuLast.Text = DiskLast.Text = summary;
+                    break;
+            }
+
+            if (_config.NotifyOnAction && _tray is not null)
+                _tray.ShowBalloon($"Guardião · {result.Metric}", result.Headline + "\n" + result.Details,
+                    result.Success ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
+        });
+    }
+
+    private void OnNotice(string message)
+    {
+        Post(() => AddLog(message, FailBrush));
+    }
+
+    private static Brush BrushFor(string metric) => metric switch
+    {
+        "RAM" => RamBrush,
+        "CPU" => CpuBrush,
+        "Disco" => DiskBrush,
+        "Limpeza" => OkBrush,
+        _ => OkBrush
+    };
+
+    // ---------------------------------------------------------------- ações da interface
+
+    private void OptimizeNow_Click(object sender, RoutedEventArgs e)
+    {
+        _engine.OptimizeNow();
+        AddLog("Otimização manual solicitada.", BlueBrush);
+    }
+
+    private void DeepClean_Click(object sender, RoutedEventArgs e) => OpenDeepClean();
+
+    /// <summary>Abre a janela de limpeza profunda (também usada pela bandeja e pelo atalho --cleanup).</summary>
+    public void OpenDeepClean()
+    {
+        if (Dispatcher.HasShutdownStarted || _deepCleanOpen) return;
+
+        _deepCleanOpen = true;
+
+        try
+        {
+            var dialog = new DeepCleanWindow(_config, _engine);
+
+            if (IsVisible)
+            {
+                dialog.Owner = this;
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                // Aberta pela bandeja com o painel oculto: centraliza na tela.
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _deepCleanOpen = false;
+        }
+    }
+
+    private void ToggleAutomation_Click(object sender, RoutedEventArgs e) => ToggleAutomation();
+
+    private void ToggleWidget_Click(object sender, RoutedEventArgs e) => ToggleWidget();
+
+    /// <summary>Mostra ou oculta o widget flutuante (também usado pela bandeja).</summary>
+    public void ToggleWidget()
+    {
+        if (_widget is { IsVisible: true })
+            HideWidget();
+        else
+            ShowWidget();
+    }
+
+    public void ShowWidget(bool persist = true)
+    {
+        if (_widget is null)
+        {
+            _widget = new WidgetWindow(_config, _engine, ShowFromTray, () => HideWidget());
+            _widget.Closed += (_, _) => _widget = null;
+        }
+
+        if (!_widget.IsVisible) _widget.Show();
+
+        if (persist)
+        {
+            _config.Widget.Enabled = true;
+            ConfigStore.Save(_config);
+        }
+
+        _tray?.UpdateWidgetState(true);
+    }
+
+    public void HideWidget(bool persist = true)
+    {
+        _widget?.Hide();
+
+        if (persist)
+        {
+            _config.Widget.Enabled = false;
+            ConfigStore.Save(_config);
+        }
+
+        _tray?.UpdateWidgetState(false);
+    }
+
+    /// <summary>Reflete nas configurações o que foi salvo na tela de opções.</summary>
+    private void ApplyWidgetSettings()
+    {
+        if (_config.Widget.Enabled && _widget is not { IsVisible: true })
+            ShowWidget(persist: false);
+        else if (!_config.Widget.Enabled && _widget is { IsVisible: true })
+            HideWidget(persist: false);
+
+        _widget?.ApplyConfig();
+        _tray?.UpdateWidgetState(_widget is { IsVisible: true });
+    }
+
+    private void ToggleAutomation()
+    {
+        _engine.AutomationEnabled = !_engine.AutomationEnabled;
+        _tray?.UpdateAutomationState(_engine.AutomationEnabled);
+        AddLog(_engine.AutomationEnabled
+            ? "Automação retomada."
+            : "Automação pausada — as métricas continuam sendo exibidas.", MutedBrush);
+        RenderStatus();
+    }
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) => OpenSettings();
+
+    private void OpenSettings()
+    {
+        var dialog = new SettingsWindow(_config) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+
+        ConfigStore.Save(_config);
+        ConfigStore.ApplyStartup(_config.StartWithWindows);
+
+        _engine.ApplyConfig();
+        SyncFromConfig();
+
+        AddLog($"Configurações salvas · coleta a cada {_config.SampleIntervalMs / 1000d:0.#}s.", MutedBrush);
+
+        var weekly = _config.WeeklyCleanup;
+        if (!weekly.Enabled)
+        {
+            AddLog("Limpeza semanal desativada.", MutedBrush);
+        }
+        else if (weekly.NextRunUtc is { } next)
+        {
+            AddLog($"Limpeza semanal ativa · próxima em {next.ToLocalTime():dd/MM HH:mm}.", MutedBrush);
+        }
+        else
+        {
+            AddLog("Limpeza semanal ativa · a contagem começa agora.", MutedBrush);
+        }
+
+        ApplyWidgetSettings();
+
+        RenderStatus();
+    }
+
+    private void HookToggles()
+    {
+        RamToggle.Checked += (_, _) => SetRuleEnabled("RAM", true);
+        RamToggle.Unchecked += (_, _) => SetRuleEnabled("RAM", false);
+        CpuToggle.Checked += (_, _) => SetRuleEnabled("CPU", true);
+        CpuToggle.Unchecked += (_, _) => SetRuleEnabled("CPU", false);
+        DiskToggle.Checked += (_, _) => SetRuleEnabled("Disco", true);
+        DiskToggle.Unchecked += (_, _) => SetRuleEnabled("Disco", false);
+    }
+
+    private void SetRuleEnabled(string metric, bool enabled)
+    {
+        if (_syncing) return;
+
+        switch (metric)
+        {
+            case "RAM": _config.Ram.Enabled = enabled; break;
+            case "CPU": _config.Cpu.Enabled = enabled; break;
+            case "Disco": _config.Disk.Enabled = enabled; break;
+        }
+
+        ConfigStore.Save(_config);
+        AddLog($"Otimização automática de {metric} {(enabled ? "ativada" : "desativada")}.", MutedBrush);
+    }
+
+    private void SyncFromConfig()
+    {
+        _syncing = true;
+
+        CpuGauge.Threshold = _config.Cpu.Threshold;
+        RamGauge.Threshold = _config.Ram.Threshold;
+        DiskGauge.Threshold = _config.Disk.Threshold;
+
+        CpuToggle.IsChecked = _config.Cpu.Enabled;
+        RamToggle.IsChecked = _config.Ram.Enabled;
+        DiskToggle.IsChecked = _config.Disk.Enabled;
+
+        DiskGauge.Title = "Disco " + SystemMonitor.ResolveDrive(_config.Disk.Drive).TrimEnd('\\');
+
+        HeaderSub.Text = $"Monitorando em tempo real · coleta a cada {_config.SampleIntervalMs / 1000d:0.#}s";
+
+        AdminBtn.Visibility = MonitorEngine.IsElevated ? Visibility.Collapsed : Visibility.Visible;
+
+        _syncing = false;
+    }
+
+    private void LowerSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProcList.SelectedItem is not ProcRow row)
+        {
+            AddLog("Selecione um processo na lista.", MutedBrush);
+            return;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(row.Pid);
+            process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            AddLog($"{row.Name} (PID {row.Pid}) agora está em prioridade abaixo do normal.", CpuBrush);
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Não foi possível alterar {row.Name}: {ex.Message}", FailBrush);
+        }
+    }
+
+    private void KillSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProcList.SelectedItem is not ProcRow row)
+        {
+            AddLog("Selecione um processo na lista.", MutedBrush);
+            return;
+        }
+
+        var answer = MessageBox.Show(
+            $"Encerrar \"{row.Name}\" (PID {row.Pid})?\n\nDados não salvos nesse programa serão perdidos.",
+            "Encerrar processo", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+        if (answer != MessageBoxResult.Yes) return;
+
+        try
+        {
+            using var process = Process.GetProcessById(row.Pid);
+            process.Kill(entireProcessTree: true);
+            AddLog($"{row.Name} (PID {row.Pid}) encerrado.", CpuBrush);
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Não foi possível encerrar {row.Name}: {ex.Message}", FailBrush);
+        }
+    }
+
+    private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(ConfigStore.Folder);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{ConfigStore.Folder}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            AddLog("Falha ao abrir a pasta: " + ex.Message, FailBrush);
+        }
+    }
+
+    private void RestartAdmin_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            });
+            ExitApp();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Não foi possível elevar os privilégios:\n" + ex.Message,
+                "Guardião de Recursos", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // ---------------------------------------------------------------- bandeja / janela
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _engine.Start();
+        RenderStatus();
+
+        if (_config.Widget.Enabled && _widget is null)
+            ShowWidget(persist: false);
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized && _config.MinimizeToTray)
+            HideToTray();
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (_exiting) return;
+
+        if (_config.MinimizeToTray)
+        {
+            e.Cancel = true;
+            HideToTray();
+            return;
+        }
+
+        _exiting = true;
+        _engine.Dispose();
+        _tray?.Dispose();
+        Application.Current.Shutdown();
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        _engine.SampleReady -= OnSample;
+        _engine.Optimized -= OnOptimized;
+        _engine.Notice -= OnNotice;
+        _widget?.Close();
+        _widget = null;
+        _tray?.Dispose();
+        _engine.Dispose();
+
+        if (!_exiting) Application.Current.Shutdown();
+    }
+
+    private void HideToTray()
+    {
+        Hide();
+
+        if (_trayHintShown || _tray is null) return;
+        _trayHintShown = true;
+        _tray.ShowBalloon("Guardião de Recursos",
+            "Continuo monitorando em segundo plano. Clique duas vezes no ícone para voltar.");
+    }
+
+    public void ShowFromTray()
+    {
+        if (Dispatcher.HasShutdownStarted) return;
+
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true;
+        Topmost = false;
+    }
+
+    public void StartHidden()
+    {
+        _engine.Start();
+        HideToTray();
+    }
+
+    private void ExitApp()
+    {
+        _exiting = true;
+        _engine.Dispose();
+        _tray?.Dispose();
+        Application.Current.Shutdown();
+    }
+
+    private void RenderStatus()
+    {
+        var auto = _engine.AutomationEnabled ? "Automação ativa" : "Automação pausada";
+        var parts = new List<string> { auto };
+
+        if (_last is not null)
+        {
+            parts.Add($"{_last.ProcessCount} processos");
+            parts.Add($"{_last.DiskName.TrimEnd('\\')}: {_last.DiskFreeGb:F1} GB livres");
+
+            var uptime = _last.Uptime;
+            parts.Add(uptime.Days > 0
+                ? $"ligado há {uptime.Days}d {uptime.Hours}h"
+                : $"ligado há {uptime.Hours}h {uptime.Minutes}min");
+        }
+
+        if (!MonitorEngine.IsElevated) parts.Add("sem privilégios de administrador");
+
+        StatusText.Text = string.Join("   ·   ", parts);
+        PauseBtn.Content = _engine.AutomationEnabled ? "Pausar automação" : "Retomar automação";
+    }
+
+    private void AddLog(string text, Brush accent)
+    {
+        _log.Insert(0, new LogItem(DateTime.Now.ToString("HH:mm:ss"), text, accent));
+
+        while (_log.Count > 300) _log.RemoveAt(_log.Count - 1);
+    }
+
+    private static Brush Freeze(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static readonly Brush BlueBrush = Freeze(0x60, 0xA5, 0xFA);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var handle = new WindowInteropHelper(this).Handle;
+        NativeMethods.UseDarkTitleBar(handle);
+    }
+}

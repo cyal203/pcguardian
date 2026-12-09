@@ -1,0 +1,388 @@
+<Window x:Class="PcGuardian.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Configurações · Guardião de Recursos"
+        Width="600" Height="860" MinHeight="560" MinWidth="540"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+
+    <Grid Margin="20,18,20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="Configurações" FontSize="20" FontWeight="SemiBold" />
+            <TextBlock Text="Defina quando cada otimização deve disparar e o que ela pode fazer."
+                       Foreground="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,16,0,14">
+            <StackPanel Margin="0,0,10,0">
+
+                <!-- GERAL -->
+                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="GERAL" />
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Intervalo de coleta" FontSize="12.5" />
+                                <TextBlock Text="Segundos entre cada leitura das métricas"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="SampleSeconds" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <CheckBox x:Name="StartWithWindowsChk" Style="{StaticResource Check}"
+                                  Content="Iniciar com o Windows" Margin="0,0,0,9" />
+                        <CheckBox x:Name="StartMinimizedChk" Style="{StaticResource Check}"
+                                  Content="Iniciar minimizado na bandeja" Margin="0,0,0,9" />
+                        <CheckBox x:Name="MinimizeToTrayChk" Style="{StaticResource Check}"
+                                  Content="Minimizar para a bandeja ao fechar a janela" Margin="0,0,0,9" />
+                        <CheckBox x:Name="NotifyChk" Style="{StaticResource Check}"
+                                  Content="Mostrar notificação quando uma otimização for executada" />
+                    </StackPanel>
+                </Border>
+
+                <!-- WIDGET -->
+                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="WIDGET NA ÁREA DE TRABALHO" />
+
+                        <CheckBox x:Name="WidgetEnabled" Style="{StaticResource Check}"
+                                  Content="Mostrar os medidores flutuantes (CPU, RAM e disco)"
+                                  Margin="0,0,0,9" />
+                        <CheckBox x:Name="WidgetTop" Style="{StaticResource Check}"
+                                  Content="Manter o widget sobre as outras janelas" Margin="0,0,0,12" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Transparência" FontSize="12.5" />
+                                <TextBlock Text="Ctrl + roda do mouse também ajusta"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="WidgetOpacity" Style="{StaticResource SliderDark}"
+                                        Width="128" Minimum="20" Maximum="100" Value="90"
+                                        ValueChanged="WidgetOpacity_Changed" />
+                                <TextBlock x:Name="WidgetOpacityText" Text="90%" Width="42"
+                                           TextAlignment="Right" Foreground="{StaticResource Muted}"
+                                           FontSize="12" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBlock Foreground="{StaticResource Faint}" FontSize="10.5" Margin="0,10,0,0"
+                                   TextWrapping="Wrap" LineHeight="16"
+                                   Text="Arraste o widget para onde quiser: posição, transparência e o botão fixar ficam salvos. Duplo clique abre este painel." />
+                    </StackPanel>
+                </Border>
+
+                <!-- RAM -->
+                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="MEMÓRIA RAM" />
+
+                        <CheckBox x:Name="RamEnabled" Style="{StaticResource Check}"
+                                  Content="Ativar otimização automática de RAM" Margin="0,0,0,12" />
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Limite de uso (%)" FontSize="12.5" />
+                                <TextBlock Text="Dispara ao atingir este percentual de RAM em uso"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="RamThreshold" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Leituras consecutivas" FontSize="12.5" />
+                                <TextBlock Text="Evita reagir a picos momentâneos"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="RamConsecutive" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Tempo de espera (s)" FontSize="12.5" />
+                                <TextBlock Text="Intervalo mínimo entre duas otimizações de RAM"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="RamCooldown" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <CheckBox x:Name="RamTrim" Style="{StaticResource Check}"
+                                  Content="Reduzir o working set dos processos grandes" Margin="0,0,0,9" />
+                        <CheckBox x:Name="RamPurge" Style="{StaticResource Check}"
+                                  Content="Liberar a lista de standby (requer administrador)" Margin="0,0,0,12" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Working set mínimo (MB)" FontSize="12.5" />
+                                <TextBlock Text="Processos menores que isso são ignorados"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="RamMinWs" Style="{StaticResource Input}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- CPU -->
+                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="PROCESSADOR" />
+
+                        <CheckBox x:Name="CpuEnabled" Style="{StaticResource Check}"
+                                  Content="Ativar otimização automática de CPU" Margin="0,0,0,12" />
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Limite de uso (%)" FontSize="12.5" />
+                                <TextBlock Text="Dispara ao atingir este percentual de CPU"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="CpuThreshold" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Leituras consecutivas" FontSize="12.5" />
+                                <TextBlock Text="Evita reagir a picos momentâneos"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="CpuConsecutive" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Tempo de espera (s)" FontSize="12.5" />
+                                <TextBlock Text="Intervalo mínimo entre duas ações de CPU"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="CpuCooldown" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <CheckBox x:Name="CpuLower" Style="{StaticResource Check}"
+                                  Content="Reduzir prioridade dos processos que mais consomem CPU"
+                                  Margin="0,0,0,12" />
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Consumo mínimo por processo (%)" FontSize="12.5" />
+                                <TextBlock Text="Só afeta processos acima deste valor"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="CpuProcThreshold" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Máximo de processos" FontSize="12.5" />
+                                <TextBlock Text="Quantos processos podem ser aliviados por vez"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="CpuMax" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Restaurar prioridade após (s)" FontSize="12.5" />
+                                <TextBlock Text="Volta a prioridade original automaticamente"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="CpuRestore" Style="{StaticResource Input}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- DISCO -->
+                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="DISCO" />
+
+                        <CheckBox x:Name="DiskEnabled" Style="{StaticResource Check}"
+                                  Content="Ativar limpeza automática de disco" Margin="0,0,0,12" />
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Limite de uso (%)" FontSize="12.5" />
+                                <TextBlock Text="Dispara ao atingir este percentual de ocupação"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="DiskThreshold" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Leituras consecutivas" FontSize="12.5" />
+                                <TextBlock Text="Evita reagir a picos momentâneos"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="DiskConsecutive" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Tempo de espera (s)" FontSize="12.5" />
+                                <TextBlock Text="Intervalo mínimo entre duas limpezas"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="DiskCooldown" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Unidade monitorada" FontSize="12.5" />
+                                <TextBlock Text="Ex.: C:\ — vazio usa a unidade do Windows"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="DiskDrive" Style="{StaticResource Input}" />
+                        </Grid>
+
+                        <CheckBox x:Name="DiskUserTemp" Style="{StaticResource Check}"
+                                  Content="Limpar arquivos temporários do usuário" Margin="0,0,0,9" />
+                        <CheckBox x:Name="DiskWinTemp" Style="{StaticResource Check}"
+                                  Content="Limpar pasta Temp do Windows (requer administrador)" Margin="0,0,0,9" />
+                        <CheckBox x:Name="DiskRecycle" Style="{StaticResource Check}"
+                                  Content="Esvaziar a lixeira" Margin="0,0,0,9" />
+                        <CheckBox x:Name="DiskBrowserCaches" Style="{StaticResource Check}"
+                                  Content="Limpar caches de navegadores (Opera, Edge, Firefox…)" Margin="0,0,0,12" />
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Idade mínima dos arquivos (h)" FontSize="12.5" />
+                                <TextBlock Text="Protege arquivos que você acabou de usar"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" />
+                            </StackPanel>
+                            <TextBox Grid.Column="1" x:Name="DiskAge" Style="{StaticResource Input}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- LIMPEZA SEMANAL -->
+                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Section}" Text="LIMPEZA SEMANAL" />
+
+                        <CheckBox x:Name="WeeklyEnabled" Style="{StaticResource Check}"
+                                  Content="Executar limpeza profunda automaticamente" Margin="0,0,0,9" />
+                        <CheckBox x:Name="WeeklyRecycle" Style="{StaticResource Check}"
+                                  Content="Incluir a lixeira na limpeza automática" Margin="0,0,0,10" />
+
+                        <TextBlock Foreground="{StaticResource Faint}" FontSize="10.5"
+                                   TextWrapping="Wrap" LineHeight="16" Margin="0,0,0,8"
+                                   Text="Inclui temporários, caches de navegadores, caches de shaders e restos do sistema. Se o computador estiver desligado na hora, a limpeza acontece na próxima inicialização." />
+
+                        <TextBlock x:Name="WeeklyInfo" Foreground="{StaticResource Muted}"
+                                   FontSize="10.5" TextWrapping="Wrap" LineHeight="16" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Padding="16,14" Background="{StaticResource CardAlt}">
+                    <StackPanel>
+                        <TextBlock Text="Como as otimizações funcionam" FontSize="12.5"
+                                   FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <TextBlock Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap"
+                                   LineHeight="18">
+                            • RAM: o Windows já gerencia a memória sozinho. A rotina move páginas de processos
+                            grandes para o pagefile/standby, o que reduz o "em uso" do Gerenciador de Tarefas.
+                            Em máquinas com SSD o efeito é pequeno — trate como alívio, não milagre.
+                            <LineBreak />
+                            • CPU: nenhum processo é encerrado automaticamente. Os maiores consumidores vão para
+                            prioridade "abaixo do normal" e voltam ao normal depois do tempo configurado.
+                            <LineBreak />
+                            • Disco: só apaga arquivos temporários mais antigos que o limite e a lixeira.
+                            O Temp do Windows e a lista de standby exigem executar como administrador.
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2">
+            <Button Content="Restaurar padrões" Style="{StaticResource Ghost}" FontSize="12"
+                    Padding="12,7" HorizontalAlignment="Left" Click="Defaults_Click" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancelar" Style="{StaticResource Ghost}" FontSize="12"
+                        Padding="14,7" Click="Cancel_Click" Margin="0,0,8,0" />
+                <Button Content="Salvar" Style="{StaticResource Pill}" FontSize="12"
+                        Padding="18,7" Click="Save_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

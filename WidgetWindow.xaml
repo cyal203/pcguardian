@@ -1,0 +1,127 @@
+<Window x:Class="PcGuardian.WidgetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:PcGuardian.Controls"
+        Title="Guardião · widget"
+        Width="372" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+        WindowStartupLocation="Manual"
+        FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+
+        <Style x:Key="WidgetPin" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="9.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="b" Background="Transparent" CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#1E293B" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="#4ADE80" />
+                                <Setter TargetName="b" Property="Background" Value="#14281D" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WidgetClose" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="b" Background="Transparent" CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#3A1B22" />
+                                <Setter Property="Foreground" Value="#FCA5A5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </Window.Resources>
+
+    <Border x:Name="Shell" Margin="8" CornerRadius="18" Padding="13,10,13,10"
+            Background="#EE0D1422" BorderBrush="#2A1F2937" BorderThickness="1">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270"
+                              Opacity="0.55" Color="#000000" />
+        </Border.Effect>
+
+        <StackPanel>
+            <!-- Cabeçalho: arraste por aqui (ou pelos medidores) -->
+            <Grid Margin="2,0,0,2">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}"
+                             VerticalAlignment="Center" />
+                    <TextBlock Text="Guardião" Margin="6,0,0,0" FontSize="10.5"
+                               Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+                    <ToggleButton x:Name="PinButton" Style="{StaticResource WidgetPin}"
+                                  Content="fixar"
+                                  ToolTip="Mantém o widget sobre as outras janelas" />
+                    <Button x:Name="CloseButton" Style="{StaticResource WidgetClose}"
+                            Content="✕" Margin="2,0,0,0"
+                            ToolTip="Ocultar o widget (pode reabrir pela bandeja)"
+                            Click="Close_Click" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Medidores -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
+                <ui:RingGauge x:Name="CpuGauge" Width="108" Height="108"
+                              Title="CPU" Accent="#FB923C" Warning="#EF4444" />
+                <ui:RingGauge x:Name="RamGauge" Width="108" Height="108"
+                              Title="RAM" Accent="#38BDF8" Warning="#EF4444" />
+                <ui:RingGauge x:Name="DiskGauge" Width="108" Height="108"
+                              Title="Disco" Accent="#A78BFA" Warning="#EF4444" />
+            </StackPanel>
+
+            <!-- Transparência -->
+            <Grid Margin="3,4,3,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="Opacidade" FontSize="9.5" Foreground="{StaticResource Faint}"
+                           VerticalAlignment="Center" />
+
+                <Slider Grid.Column="1" x:Name="OpacitySlider" Style="{StaticResource SliderDark}"
+                        Margin="9,0,9,0" Minimum="20" Maximum="100"
+                        SmallChange="5" LargeChange="10" ValueChanged="OpacitySlider_Changed" />
+
+                <TextBlock Grid.Column="2" x:Name="OpacityLabel" Text="90%" FontSize="9.5"
+                           Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                           MinWidth="30" TextAlignment="Right" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>
