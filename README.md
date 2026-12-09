@@ -166,6 +166,8 @@ release publicada no GitHub e ficam guardadas em `%APPDATA%\PcGuardian\novidades
 
 O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
 
+- roda toda **segunda-feira**; se o PC estiver desligado nesse dia, a pesquisa é feita na
+  **primeira vez que ele for ligado naquela semana**;
 - são acompanhadas fontes oficiais (Microsoft Learn e documentação do Windows) e projetos de
   referência (BleachBit, CCleaner, Microsoft PC Manager, Process Lasso);
 - só entra o que for **documentado**, **reversível** e **mensurável** — nada de “tweaks” de registro
