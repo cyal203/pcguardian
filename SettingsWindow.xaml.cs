@@ -75,6 +75,37 @@ public partial class SettingsWindow : Window
         UpdateStatus.Text = string.IsNullOrWhiteSpace(c.Updates.LastResult)
             ? "Nunca verificada."
             : c.Updates.LastResult;
+
+        RefreshPin();
+    }
+
+    private void RefreshPin()
+    {
+        var pinned = _config.Updates.PinnedVersion;
+        var active = !string.IsNullOrWhiteSpace(pinned) &&
+                     BackupStore.Normalize(pinned) == BackupStore.Normalize(Updater.CurrentVersion);
+
+        PinRow.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+
+        if (active)
+        {
+            PinText.Text = $"Você está na v{Updater.CurrentVersion} por escolha. " +
+                           "Retome para voltar a receber versões novas automaticamente.";
+        }
+    }
+
+    private void Unpin_Click(object sender, RoutedEventArgs e)
+    {
+        _config.Updates.PinnedVersion = null;
+        ConfigStore.Save(_config);
+        RefreshPin();
+        UpdateStatus.Text = "Atualizações automáticas retomadas.";
+    }
+
+    private void OpenVersions_Click(object sender, RoutedEventArgs e)
+    {
+        new VersionsWindow(_config) { Owner = this }.ShowDialog();
+        RefreshPin();
     }
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)

@@ -43,6 +43,8 @@ Também disponível:
   onde quiser, com transparência ajustável e opção de ficar sempre visível.
 - **Atualização automática** pelo GitHub Releases: baixa o novo executável, confere o SHA-256 e
   reinicia sozinho.
+- **Backup e volta de versão**: antes de cada atualização o app guarda o executável atual; a tela
+  **Versões e backup** restaura qualquer cópia e fixa a versão escolhida para não ser atualizada de volta.
 - **Notas de atualização** mostradas ao abrir depois de cada atualização (e reabríveis na bandeja,
   nas configurações ou com `--notes`), com o que mudou e por quê.
 - Ícone próprio (`.ico` de 16 a 256 px) na janela, barra de tarefas e bandeja.
@@ -162,6 +164,21 @@ release publicada no GitHub e ficam guardadas em `%APPDATA%\PcGuardian\novidades
   sem internet, mostra a mensagem e o link das Releases.
 - O texto aceita Markdown simples: títulos, listas, negrito, `código`, citações e links.
 
+### Versões e backup
+
+Antes de trocar o executável (atualização automática ou manual), o Guardião guarda uma cópia da
+versão em uso em `%APPDATA%\PcGuardian\backups`. A tela **Versões e backup** (bandeja,
+**Configurações → Ferramentas** ou `--versions`) mostra as cópias com data e tamanho.
+
+- **Restaurar** troca o programa de volta, reinicia e **fixa a versão**: as verificações automáticas
+  ficam pausadas até você clicar em **Retomar** nas configurações. Sem isso, a atualização automática
+  desfaria a escolha em minutos.
+- Restaurar também guarda a versão que estava em uso — voltar atrás é sempre reversível.
+- São mantidas as **6 cópias mais recentes**; as mais antigas saem primeiro. Todas as versões
+  continuam disponíveis no GitHub Releases, com o executável original e o SHA-256.
+- O backup é do programa, não da configuração: `config.json`, histórico e limpezas continuam intactos
+  ao trocar de versão.
+
 ## Como as melhorias entram (pesquisa contínua)
 
 O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
@@ -173,6 +190,8 @@ O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
 - só entra o que for **documentado**, **reversível** e **mensurável** — nada de “tweaks” de registro
   sem respaldo, desativação de serviços ou limpeza destrutiva;
 - cada mudança precisa compilar sem avisos e passar no `--selftest` e no `--scan-cleanup`;
+- **antes de publicar**, a rotina cria um backup da versão em uso e confirma que a release anterior
+  continua publicada; nenhuma tag ou release antiga é apagada;
 - o resultado vai para as notas da release, que o app mostra na próxima atualização.
 
 ## Atalhos de linha de comando
@@ -186,6 +205,7 @@ O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
 | `--largefiles` | Abre a análise de arquivos grandes |
 | `--dns` | Limpa o cache DNS e mostra o resultado |
 | `--notes` | Abre as notas da versão instalada |
+| `--versions` | Abre a tela de versões e backup |
 | `--updated` | Usado pelo atualizador após reiniciar; mostra o aviso e as notas da versão |
 
 ## Autodiagnóstico
@@ -377,6 +397,7 @@ silenciosamente.
 %APPDATA%\PcGuardian\config.json     configuração
 %APPDATA%\PcGuardian\atividade.log   histórico das otimizações (rotaciona em 2 MB)
 %APPDATA%\PcGuardian\novidades.json  notas da versão instalada
+%APPDATA%\PcGuardian\backups\        cópias do executável (até 6 versões)
 %LOCALAPPDATA%\Programs\PcGuardian\  programa instalado
 Assets\app.ico                       ícone do projeto (embutido no .exe)
 HKCU\Software\PcGuardian\DisabledStartup   programas desativados da inicialização
@@ -411,6 +432,7 @@ Core/
   MonitorEngine.cs    laço de monitoramento, histerese, cooldown e eventos
   UpdateService.cs    verificação/instalação de atualizações + notas da release
   ReleaseNotes.cs     armazenamento das notas de atualização
+  BackupStore.cs      cópias locais das versões (backup e restauração)
   ActionLogger.cs     log em arquivo
   SelfTest.cs         autodiagnóstico (--selftest, --scan-cleanup)
 Controls/
@@ -427,6 +449,7 @@ DeepCleanWindow.xaml  tela de limpeza profunda
 StartupWindow.xaml    gerenciador de inicialização
 LargeFilesWindow.xaml análise de arquivos grandes
 NotesWindow.xaml      notas da versão (o que mudou)
+VersionsWindow.xaml   versões guardadas, restauração e fixação
 ```
 
 ## Licença

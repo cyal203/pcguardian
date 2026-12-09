@@ -139,4 +139,10 @@ public sealed class UpdateRule
 
     /// <summary>Resumo da última verificação (para exibir nas configurações).</summary>
     public string LastResult { get; set; } = "";
+
+    /// <summary>
+    /// Versão que o usuário escolheu manter depois de restaurar um backup. Enquanto
+    /// for igual à versão em uso, a checagem automática fica pausada (a manual continua).
+    /// </summary>
+    public string? PinnedVersion { get; set; }
 }

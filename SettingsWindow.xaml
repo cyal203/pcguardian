@@ -121,6 +121,22 @@
                                     FontSize="11.5" Padding="10,6" Click="OpenNotes_Click"
                                     VerticalAlignment="Center" />
                         </Grid>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Versões e backup" FontSize="12.5" />
+                                <TextBlock Text="Volte para uma versão anterior; há uma cópia antes de cada atualização"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Abrir…"
+                                    FontSize="11.5" Padding="10,6" Click="OpenVersions_Click"
+                                    VerticalAlignment="Center" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
@@ -189,6 +205,26 @@
                                     Content="Verificar agora" Click="CheckUpdates_Click"
                                     VerticalAlignment="Center" />
                         </Grid>
+
+                        <Border x:Name="PinRow" Background="#261C0B" BorderBrush="#78350F"
+                                BorderThickness="1" CornerRadius="9" Padding="10,8" Margin="0,10,0,0"
+                                Visibility="Collapsed">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <TextBlock Text="Atualizações automáticas pausadas" FontSize="11.5"
+                                               FontWeight="SemiBold" Foreground="#FCD34D" />
+                                    <TextBlock x:Name="PinText" FontSize="10.5" Foreground="#FDE68A"
+                                               TextWrapping="Wrap" LineHeight="15" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Retomar"
+                                        FontSize="11" Padding="9,5" Click="Unpin_Click"
+                                        VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
                     </StackPanel>
                 </Border>
 

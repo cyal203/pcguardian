@@ -15,7 +15,7 @@ public sealed class TrayIcon : IDisposable
 
     public TrayIcon(Action open, Action optimize, Action deepClean, Action startup,
         Action largeFiles, Action flushDns, Action toggleWidget,
-        Action toggleAutomation, Action settings, Action exit, Action notes)
+        Action toggleAutomation, Action settings, Action exit, Action notes, Action versions)
     {
         _icon = AppIcons.LoadTrayIcon();
         WindowIcon = AppIcons.LoadWindowIcon();
@@ -35,6 +35,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new WinForms.ToolStripMenuItem("Arquivos grandes…", null, (_, _) => largeFiles()));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Limpar cache DNS", null, (_, _) => flushDns()));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Novidades da versão…", null, (_, _) => notes()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Versões e backup…", null, (_, _) => versions()));
 
         _widgetItem = new WinForms.ToolStripMenuItem("Ocultar widget", null, (_, _) => toggleWidget());
         menu.Items.Add(_widgetItem);

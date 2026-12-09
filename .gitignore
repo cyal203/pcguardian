@@ -8,3 +8,4 @@ publish-portable/
 *.suo
 *.pdb
 *.log
+publish-test/

@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private bool _startupOpen;
     private bool _largeFilesOpen;
     private bool _notesOpen;
+    private bool _versionsOpen;
 
     private readonly UpdateService _updates = new();
     private readonly SemaphoreSlim _updateGate = new(1, 1);
@@ -62,7 +63,8 @@ public partial class MainWindow : Window
 
         _tray = new TrayIcon(ShowFromTray, () => _engine.OptimizeNow(), OpenDeepClean,
             OpenStartup, OpenLargeFiles, FlushDns,
-            ToggleWidget, ToggleAutomation, OpenSettings, ExitApp, () => OpenNotes());
+            ToggleWidget, ToggleAutomation, OpenSettings, ExitApp, () => OpenNotes(),
+            OpenVersions);
         Icon = _tray.WindowIcon;
         HeaderIcon.Source = _tray.WindowIcon;
         _tray.UpdateWidgetState(_config.Widget.Enabled);
@@ -414,12 +416,22 @@ public partial class MainWindow : Window
     {
         if (_updateApplied || !_config.Updates.Enabled) return;
 
+        // Versão fixada: o usuário restaurou um backup e escolheu ficar nela.
+        if (IsPinnedToCurrent()) return;
+
         var last = _config.Updates.LastCheckUtc;
         var interval = TimeSpan.FromHours(Math.Clamp(_config.Updates.CheckIntervalHours, 1, 168));
 
         if (last is not null && DateTime.UtcNow - last.Value < interval) return;
 
         await CheckUpdatesAsync(manual: false);
+    }
+
+    private bool IsPinnedToCurrent()
+    {
+        var pinned = _config.Updates.PinnedVersion;
+        return !string.IsNullOrWhiteSpace(pinned) &&
+               BackupStore.Normalize(pinned) == BackupStore.Normalize(Updater.CurrentVersion);
     }
 
     /// <summary>
@@ -474,6 +486,10 @@ public partial class MainWindow : Window
                 });
             }
 
+            // Backup explícito da versão em uso e atualização explícita libera o "fixar".
+            BackupStore.SaveCurrent();
+            _config.Updates.PinnedVersion = null;
+
             if (!Updater.TryApply(file, App.ReleaseSingleInstanceForUpdate, out var error))
             {
                 return Finish(
@@ -517,6 +533,44 @@ public partial class MainWindow : Window
 
         if (ReleaseNotesStore.ShouldAutoShow(Updater.CurrentVersion))
             Dispatcher.BeginInvoke(() => OpenNotes(auto: true));
+    }
+
+    /// <summary>Aviso exibido quando o app voltou para uma versão anterior.</summary>
+    public void ShowRestoredNotice()
+    {
+        AddLog($"Versão restaurada: v{Updater.CurrentVersion}.", OkBrush);
+        _tray?.ShowBalloon("Guardião de Recursos",
+            $"Você está de volta na v{Updater.CurrentVersion}. " +
+            "As atualizações automáticas ficam pausadas até você retomar.");
+    }
+
+    /// <summary>Abre a tela de backups e versões.</summary>
+    public void OpenVersions()
+    {
+        if (Dispatcher.HasShutdownStarted || _versionsOpen) return;
+
+        _versionsOpen = true;
+
+        try
+        {
+            var dialog = new VersionsWindow(_config);
+
+            if (IsVisible)
+            {
+                dialog.Owner = this;
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _versionsOpen = false;
+        }
     }
 
     /// <summary>
@@ -794,6 +848,16 @@ public partial class MainWindow : Window
     {
         _engine.Start();
         HideToTray();
+    }
+
+    /// <summary>Encerra o app depois de restaurar um backup (o executável novo assume).</summary>
+    public void ExitForRestore()
+    {
+        _exiting = true;
+        _updateTimer?.Stop();
+        _engine.Dispose();
+        _tray?.Dispose();
+        Application.Current.Shutdown();
     }
 
     private void ExitApp()

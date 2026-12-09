@@ -67,8 +67,10 @@ public partial class App : Application
         var dns = e.Args.Any(a => a.Equals("--dns", StringComparison.OrdinalIgnoreCase));
         var notes = e.Args.Any(a => a.Equals("--notes", StringComparison.OrdinalIgnoreCase));
         var updated = e.Args.Any(a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase));
+        var restored = e.Args.Any(a => a.Equals("--restored", StringComparison.OrdinalIgnoreCase));
+        var versions = e.Args.Any(a => a.Equals("--versions", StringComparison.OrdinalIgnoreCase));
         var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) ||
-                        cleanup || startup || largeFiles || dns || notes;
+                        cleanup || startup || largeFiles || dns || notes || versions;
         var startHidden = !forceShow &&
                           (e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
                            || config.StartMinimized);
@@ -103,10 +105,17 @@ public partial class App : Application
         if (notes)
             Dispatcher.BeginInvoke(() => window.OpenNotes());
 
-        // Remove sobras de atualizações anteriores (o .old do processo antigo).
+        if (versions)
+            Dispatcher.BeginInvoke(window.OpenVersions);
+
+        if (restored)
+            Dispatcher.BeginInvoke(window.ShowRestoredNotice);
+
+        // Guarda a versão anterior como backup e remove as sobras da atualização.
         Task.Run(async () =>
         {
             await Task.Delay(5000);
+            BackupStore.ImportOldFiles();
             Updater.CleanupOldFiles();
         });
     }

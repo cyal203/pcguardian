@@ -220,8 +220,11 @@ public static class Updater
     /// <summary>
     /// Aplica a atualização. <paramref name="beforeStart"/> roda depois da troca e
     /// antes de abrir o novo processo (usado para liberar a instância única).
+    /// <paramref name="deleteSource"/> apaga o arquivo de origem depois da troca —
+    /// falso ao restaurar um backup, que precisa continuar guardado.
     /// </summary>
-    public static bool TryApply(string downloadedPath, Action? beforeStart, out string error)
+    public static bool TryApply(string downloadedPath, Action? beforeStart, out string error,
+        string arguments = "--tray --updated", bool deleteSource = true)
     {
         error = "";
 
@@ -268,13 +271,16 @@ public static class Updater
 
         try
         {
-            try { File.Delete(downloadedPath); } catch { }
+            if (deleteSource)
+            {
+                try { File.Delete(downloadedPath); } catch { }
+            }
 
             beforeStart?.Invoke();
 
             var start = new ProcessStartInfo(target)
             {
-                Arguments = "--tray --updated",
+                Arguments = arguments,
                 UseShellExecute = true,
                 WorkingDirectory = Path.GetDirectoryName(target) ?? Environment.CurrentDirectory
             };
