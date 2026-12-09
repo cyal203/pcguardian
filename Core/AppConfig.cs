@@ -49,6 +49,12 @@ public sealed class CpuRule
     /// <summary>Reduz a prioridade dos processos que mais consomem CPU.</summary>
     public bool LowerPriority { get; set; } = true;
 
+    /// <summary>
+    /// Aplica o "modo eficiência" do Windows (EcoQoS) aos processos aliviados.
+    /// Windows 11/10 recente: o processo roda em núcleos de baixo consumo.
+    /// </summary>
+    public bool UseEfficiencyMode { get; set; } = true;
+
     /// <summary>Consumo mínimo por processo para ser afetado.</summary>
     public double ProcessCpuThreshold { get; set; } = 12;
 

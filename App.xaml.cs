@@ -62,8 +62,12 @@ public partial class App : Application
         MainWindow = window;
 
         var cleanup = e.Args.Any(a => a.Equals("--cleanup", StringComparison.OrdinalIgnoreCase));
+        var startup = e.Args.Any(a => a.Equals("--startup", StringComparison.OrdinalIgnoreCase));
+        var largeFiles = e.Args.Any(a => a.Equals("--largefiles", StringComparison.OrdinalIgnoreCase));
+        var dns = e.Args.Any(a => a.Equals("--dns", StringComparison.OrdinalIgnoreCase));
         var updated = e.Args.Any(a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase));
-        var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) || cleanup;
+        var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) ||
+                        cleanup || startup || largeFiles || dns;
         var startHidden = !forceShow &&
                           (e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
                            || config.StartMinimized);
@@ -85,6 +89,15 @@ public partial class App : Application
 
         if (cleanup)
             Dispatcher.BeginInvoke(window.OpenDeepClean);
+
+        if (startup)
+            Dispatcher.BeginInvoke(window.OpenStartup);
+
+        if (largeFiles)
+            Dispatcher.BeginInvoke(window.OpenLargeFiles);
+
+        if (dns)
+            Dispatcher.BeginInvoke(window.FlushDns);
 
         // Remove sobras de atualizações anteriores (o .old do processo antigo).
         Task.Run(async () =>

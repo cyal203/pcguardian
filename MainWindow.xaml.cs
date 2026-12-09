@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private bool _syncing;
     private bool _trayHintShown;
     private bool _deepCleanOpen;
+    private bool _startupOpen;
+    private bool _largeFilesOpen;
 
     private readonly UpdateService _updates = new();
     private readonly SemaphoreSlim _updateGate = new(1, 1);
@@ -58,6 +60,7 @@ public partial class MainWindow : Window
         LogList.ItemsSource = _log;
 
         _tray = new TrayIcon(ShowFromTray, () => _engine.OptimizeNow(), OpenDeepClean,
+            OpenStartup, OpenLargeFiles, FlushDns,
             ToggleWidget, ToggleAutomation, OpenSettings, ExitApp);
         Icon = _tray.WindowIcon;
         HeaderIcon.Source = _tray.WindowIcon;
@@ -243,6 +246,75 @@ public partial class MainWindow : Window
         {
             _deepCleanOpen = false;
         }
+    }
+
+    /// <summary>Abre o gerenciador de programas de inicialização.</summary>
+    public void OpenStartup()
+    {
+        if (Dispatcher.HasShutdownStarted || _startupOpen) return;
+
+        _startupOpen = true;
+
+        try
+        {
+            var dialog = new StartupWindow();
+
+            if (IsVisible)
+            {
+                dialog.Owner = this;
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _startupOpen = false;
+        }
+    }
+
+    /// <summary>Abre a análise de arquivos grandes.</summary>
+    public void OpenLargeFiles()
+    {
+        if (Dispatcher.HasShutdownStarted || _largeFilesOpen) return;
+
+        _largeFilesOpen = true;
+
+        try
+        {
+            var dialog = new LargeFilesWindow();
+
+            if (IsVisible)
+            {
+                dialog.Owner = this;
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _largeFilesOpen = false;
+        }
+    }
+
+    /// <summary>Esvazia o cache DNS e informa o resultado.</summary>
+    public void FlushDns()
+    {
+        var ok = NativeMethods.FlushDnsCache();
+        var message = ok ? "Cache DNS esvaziado." : "O Windows recusou esvaziar o cache DNS.";
+
+        AddLog(message, ok ? OkBrush : FailBrush);
+        _tray?.ShowBalloon("Guardião · Rede", message,
+            ok ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
     }
 
     private void ToggleAutomation_Click(object sender, RoutedEventArgs e) => ToggleAutomation();

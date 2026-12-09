@@ -206,6 +206,8 @@ public sealed class MonitorEngine : IDisposable
             var targets = cleaner.Catalog()
                 .Where(t => !t.RequiresAdmin || IsElevated)
                 .Where(t => t.Kind != CleanupKind.RecycleBin || includeRecycleBin)
+                // O cache DNS não ocupa espaço nem se acumula: só faz sentido sob demanda.
+                .Where(t => t.Kind != CleanupKind.DnsCache)
                 .ToList();
 
             foreach (var target in targets)

@@ -123,9 +123,12 @@ public sealed class DeepCleaner
             };
         }
 
-        var result = target.Kind == CleanupKind.RecycleBin
-            ? RunRecycleBin(target, execute)
-            : RunFolders(target, execute, minAge);
+        var result = target.Kind switch
+        {
+            CleanupKind.RecycleBin => RunRecycleBin(target, execute),
+            CleanupKind.DnsCache => RunDnsCache(target, execute),
+            _ => RunFolders(target, execute, minAge)
+        };
 
         if (!open) return result;
 
@@ -145,7 +148,9 @@ public sealed class DeepCleaner
         var age = target.IgnoreAge ? TimeSpan.Zero : minAge;
 
         foreach (var path in target.Paths)
-            stats.Merge(FileCleaner.ProcessDirectory(path, execute: execute, minAge: age));
+            stats.Merge(FileCleaner.ProcessDirectory(path,
+                execute: execute, minAge: age,
+                pattern: target.Pattern, recursive: target.Recursive));
 
         string? note = null;
 
@@ -219,6 +224,29 @@ public sealed class DeepCleaner
                 Bytes = bytes,
                 Files = (int)Math.Min(items, int.MaxValue)
             }
+        };
+    }
+
+    private static CleanupItemResult RunDnsCache(CleanupTarget target, bool execute)
+    {
+        if (!execute)
+        {
+            return new CleanupItemResult
+            {
+                Target = target,
+                Stats = new CleanStats { Found = true },
+                Note = "o cache será esvaziado ao limpar"
+            };
+        }
+
+        var ok = NativeMethods.FlushDnsCache();
+
+        return new CleanupItemResult
+        {
+            Target = target,
+            Stats = new CleanStats { Found = true },
+            Success = ok,
+            Note = ok ? "cache DNS esvaziado" : "o Windows recusou esvaziar o cache DNS"
         };
     }
 

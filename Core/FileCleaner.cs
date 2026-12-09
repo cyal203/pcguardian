@@ -48,7 +48,9 @@ internal static class FileCleaner
         bool execute,
         TimeSpan minAge,
         int maxFiles = DefaultMaxFiles,
-        bool pruneEmpty = true)
+        bool pruneEmpty = true,
+        string pattern = "*",
+        bool recursive = true)
     {
         var stats = new CleanStats();
         if (string.IsNullOrWhiteSpace(root)) return stats;
@@ -73,25 +75,28 @@ internal static class FileCleaner
             var dir = stack.Pop();
             visited.Add(dir);
 
-            foreach (var sub in SafeDirectories(dir))
+            if (recursive)
             {
-                try
+                foreach (var sub in SafeDirectories(dir))
                 {
-                    // Junctions e links simbólicos podem apontar para fora da pasta de cache.
-                    if (new DirectoryInfo(sub).Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                    try
+                    {
+                        // Junctions e links simbólicos podem apontar para fora da pasta de cache.
+                        if (new DirectoryInfo(sub).Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
 
-                    var subFull = Path.GetFullPath(sub);
-                    if (IsProtected(subFull)) continue;
+                        var subFull = Path.GetFullPath(sub);
+                        if (IsProtected(subFull)) continue;
 
-                    stack.Push(subFull);
-                }
-                catch
-                {
-                    stats.Errors++;
+                        stack.Push(subFull);
+                    }
+                    catch
+                    {
+                        stats.Errors++;
+                    }
                 }
             }
 
-            foreach (var file in SafeFiles(dir))
+            foreach (var file in SafeFiles(dir, pattern))
             {
                 if (stats.Files + stats.Skipped >= maxFiles)
                 {
@@ -182,9 +187,9 @@ internal static class FileCleaner
         catch { return Array.Empty<string>(); }
     }
 
-    private static string[] SafeFiles(string dir)
+    private static string[] SafeFiles(string dir, string pattern)
     {
-        try { return Directory.GetFiles(dir); }
+        try { return Directory.GetFiles(dir, pattern); }
         catch { return Array.Empty<string>(); }
     }
 }

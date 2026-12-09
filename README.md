@@ -15,7 +15,7 @@ próprio app.
 | Métrica | Padrão | Ação automática |
 |---|---|---|
 | Memória RAM | 70% em uso | Reduz o *working set* dos processos grandes; opcionalmente libera a lista de standby |
-| CPU | 70% de uso | Coloca os processos de maior consumo em prioridade **abaixo do normal** e restaura depois de 90 s |
+| CPU | 70% de uso | Coloca os processos de maior consumo em prioridade **abaixo do normal**, aplica **modo eficiência (EcoQoS)** e restaura depois de 90 s |
 | Disco | 85% ocupado | Apaga temporários antigos, limpa o `Temp` do Windows, caches de navegadores e esvazia a lixeira |
 
 Cada regra tem **histerese** (nº de leituras consecutivas acima do limite), **tempo de espera**
@@ -27,8 +27,16 @@ Também disponível:
   por RAM/CPU.
 - **Otimizar agora** (executa as três rotinas na hora), pausar a automação e encerrar/rebaixar a
   prioridade de um processo manualmente.
-- **Limpeza profunda** sob demanda: temporários, relatórios de erro, caches de shaders, cache do
-  Windows Update, lixeira e caches de **Opera, Edge, Chrome, Firefox, Brave e Vivaldi**.
+- **Limpeza profunda** sob demanda: temporários, relatórios de erro, caches de shaders, miniaturas,
+  cache de Internet, cache da Microsoft Store, caches de **Discord/Slack/Teams**, cache do Windows
+  Update, despejos de memória, logs de manutenção, cache DNS, lixeira e caches de **Opera, Edge,
+  Chrome, Firefox, Brave e Vivaldi**.
+- **Gerenciador de inicialização**: mostra tudo o que abre com o Windows e permite **desativar e
+  reativar** programas sem apagar nada (registro com backup + atalhos com sufixo `.disabled`).
+- **Arquivos grandes**: analisa o perfil do usuário ou qualquer pasta e lista os maiores arquivos,
+  com opção de abrir a pasta ou enviar para a lixeira.
+- **Cache DNS** com um clique e **modo eficiência do Windows (EcoQoS)** aplicado aos processos
+  aliviados — recursos que os utilitários comerciais vendem como “turbo”.
 - **Limpeza semanal automática** (uma vez a cada 7 dias), executada na próxima inicialização caso o
   PC estivesse desligado na hora marcada.
 - **Widget na área de trabalho**: os três medidores em uma janela flutuante que você arrasta para
@@ -36,7 +44,8 @@ Também disponível:
 - **Atualização automática** pelo GitHub Releases: baixa o novo executável, confere o SHA-256 e
   reinicia sozinho.
 - Ícone próprio (`.ico` de 16 a 256 px) na janela, barra de tarefas e bandeja.
-- Ícone na bandeja com menu: abrir painel, otimizar agora, limpeza profunda, pausar, configurações e sair.
+- Ícone na bandeja com menu: abrir painel, otimizar agora, limpeza profunda, inicialização do
+  Windows, arquivos grandes, limpar cache DNS, pausar, configurações e sair.
 - Início automático com o Windows, direto na bandeja (ativado por padrão).
 - Reabrir o programa (atalho do Menu Iniciar) traz o painel de volta, mesmo se ele estiver oculto.
 - Histórico em tela e em arquivo.
@@ -139,6 +148,18 @@ Detalhes:
   backup `PcGuardian.exe.old` que é apagado na inicialização seguinte.
 - Tags de pré-release (`v1.2.0-beta`) são ignoradas pelo `/releases/latest`.
 
+## Atalhos de linha de comando
+
+| Argumento | Efeito |
+|---|---|
+| `--show` | Abre o painel principal (mesmo com o app já em execução) |
+| `--tray` | Inicia oculto na bandeja |
+| `--cleanup` | Abre a limpeza profunda |
+| `--startup` | Abre o gerenciador de inicialização |
+| `--largefiles` | Abre a análise de arquivos grandes |
+| `--dns` | Limpa o cache DNS e mostra o resultado |
+| `--updated` | Usado pelo atualizador após reiniciar; mostra o aviso de versão nova |
+
 ## Autodiagnóstico
 
 ```powershell
@@ -182,6 +203,12 @@ Nenhum processo é encerrado automaticamente. Os processos que passam do limite 
 (padrão 12%) vão para prioridade **abaixo do normal** e voltam à prioridade original após o tempo
 configurado (padrão 90 s) ou quando o app fecha. O processo em primeiro plano é ignorado.
 
+Junto com a prioridade, o app aplica o **modo eficiência do Windows** (`EcoQoS`, via
+`SetProcessInformation`): o processo continua rodando normalmente, mas o escalonador prefere núcleos
+de baixo consumo e reduz a frequência. É o mesmo recurso do “Efficiency Mode” do Gerenciador de
+Tarefas do Windows 11, e pode ser desligado nas configurações. Em versões antigas do Windows a chamada
+pode ser recusada sem prejuízo — a prioridade continua sendo reduzida.
+
 ### Disco
 
 - Apaga apenas **arquivos** (nunca pastas) em `%TEMP%` e, com admin, em `C:\Windows\Temp`.
@@ -203,8 +230,9 @@ Categorias incluídas:
 | Grupo | O que entra |
 |---|---|
 | Navegadores | Cache de páginas, cache de código, GPU/Dawn, service worker e cache de mídia de **Opera, Opera GX, Edge, Chrome, Brave, Vivaldi e Firefox** (por perfil) |
-| Temporários e caches | `%TEMP%`, relatórios do Windows Error Reporting, despejos de falhas (`CrashDumps`), caches de shaders (DirectX/NVIDIA/AMD/Intel) |
-| Sistema | `C:\Windows\Temp`, relatórios de erro do sistema, cache do Windows Update/Delivery Optimization e lixeira |
+| Aplicativos | Cache de páginas/código de **Discord, Slack e Microsoft Teams (clássico)** — conversas, arquivos e login ficam intactos |
+| Temporários e caches | `%TEMP%`, relatórios do Windows Error Reporting, despejos de falhas (`CrashDumps`), caches de shaders (DirectX/NVIDIA/AMD/Intel), **miniaturas** (`thumbcache`), **INetCache**, cache de **área de trabalho remota** e cache da **Microsoft Store** |
+| Sistema | `C:\Windows\Temp`, relatórios de erro do sistema, cache do Windows Update/Delivery Optimization, **minidespejos** (`Minidump`/`MEMORY.DMP`), **logs de CBS/DISM**, **cache DNS** e lixeira |
 
 Garantias de segurança:
 
@@ -230,12 +258,54 @@ A limpeza profunda também pode rodar **sozinha, uma vez por semana** (ativada p
   semana perdida.
 - O intervalo é contado a partir do **término** da última limpeza (de 1 a 30 dias, ajustável).
 - Usa a mesma lista de categorias e as mesmas proteções da tela manual: respeita a idade mínima,
-  não limpa cache de navegador aberto, ignora arquivos em uso e não segue *junctions*.
+  não limpa cache de navegador aberto, ignora arquivos em uso e não segue *junctions*. O **cache DNS**
+  fica de fora da rotina automática (só faz sentido sob demanda).
 - Sem administrador, as categorias do sistema ficam de fora automaticamente (sem erro).
 - A lixeira entra ou não na rotina automática conforme a opção **Incluir a lixeira**.
 - A primeira limpeza automática acontece 7 dias após a ativação (a contagem recomeça ao ligar a
   opção), para não apagar nada no meio do trabalho. O painel de configurações mostra
   **última / próxima** execução e o resumo do que foi feito.
+
+### Inicialização do Windows
+
+Em **Configurações → Ferramentas** (ou no menu da bandeja), o app lista tudo o que abre junto com o
+Windows:
+
+- valores de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` e das chaves equivalentes de
+  `HKLM` (32 e 64 bits);
+- atalhos das pastas **Inicializar** do usuário e de todos os usuários.
+
+Desativar **não apaga nada**:
+
+- no registro, o valor é movido para `HKCU\Software\PcGuardian\DisabledStartup` e volta ao lugar
+  original quando você clica em **Ativar**;
+- na pasta Inicializar, o atalho ganha o sufixo `.disabled` (e volta ao nome original ao reativar).
+
+Entradas de **todos os usuários** e o próprio Guardião aparecem com um selo e não podem ser
+alterados sem administrador (o Guardião é controlado em **Iniciar com o Windows**). Drivers,
+antivírus e serviços de áudio ficam fora da lista porque não usam esses mecanismos.
+
+### Arquivos grandes
+
+O botão **Procurar…** em **Configurações → Ferramentas** (ou **Arquivos grandes…** na bandeja) abre
+uma análise de disco:
+
+- varre o perfil do usuário por padrão, ou qualquer pasta escolhida, e lista os arquivos acima do
+  tamanho mínimo (100 MB por padrão, ajustável);
+- ignora `AppData`, lixeira, `node_modules`, pastas de sistema e *junctions* — o objetivo é achar
+  vídeos, backups, imagens de máquina virtual e instaladores esquecidos;
+- mostra nome, tamanho, pasta e data de modificação;
+- **Abrir local** seleciona o arquivo no Explorer; **Lixeira** envia para a lixeira do Windows
+  (recuperável), com confirmação.
+
+A varredura pode ser cancelada a qualquer momento e nunca apaga nada sozinha.
+
+### Cache DNS
+
+Em **Configurações → Ferramentas** ou **Limpar cache DNS** na bandeja, o app chama
+`DnsFlushResolverCache` e esvazia o cache de nomes do Windows. É útil quando um site mudou de
+endereço, depois de trocar de rede/VPN ou para resolver erros de “site não encontrado”. Não libera
+espaço em disco e não mexe em configurações de rede.
 
 ### Widget na área de trabalho
 
@@ -262,8 +332,10 @@ Sem elevação o app funciona por completo, exceto:
 
 - liberar a lista de standby → mostra "requer administrador";
 - limpar `C:\Windows\Temp` → só o que o usuário tem permissão;
-- categorias do sistema na limpeza profunda (`Temp` do Windows, relatórios do sistema, Windows Update)
-  → ficam desabilitadas com o selo **admin**.
+- categorias do sistema na limpeza profunda (`Temp` do Windows, relatórios do sistema, Windows Update,
+  minidespejos, `MEMORY.DMP` e logs de CBS/DISM) → ficam desabilitadas com o selo **admin**;
+- ativar/desativar entradas de inicialização de **todos os usuários** → aparecem como somente
+  leitura.
 
 Use o botão **Reiniciar como administrador** no rodapé (UAC) — ou o mesmo botão na tela de limpeza
 profunda, que reabre o app já nessa tela. O app inicia como usuário comum por padrão — nada é elevado
@@ -278,6 +350,7 @@ silenciosamente.
 %APPDATA%\PcGuardian\atividade.log   histórico das otimizações (rotaciona em 2 MB)
 %LOCALAPPDATA%\Programs\PcGuardian\  programa instalado
 Assets\app.ico                       ícone do projeto (embutido no .exe)
+HKCU\Software\PcGuardian\DisabledStartup   programas desativados da inicialização
 ```
 
 Apagar os arquivos de `%APPDATA%\PcGuardian` restaura o app ao padrão. A configuração é validada e
@@ -298,12 +371,14 @@ limitada a faixas seguras mesmo se editada à mão.
 Core/
   AppConfig.cs        regras e limites (JSON)
   ConfigStore.cs      persistência + início com o Windows
-  NativeMethods.cs    P/Invoke (memória, CPU, working set, standby, lixeira, tema escuro)
+  NativeMethods.cs    P/Invoke (memória, CPU, working set, standby, EcoQoS, lixeira, DNS, tema escuro)
   SystemMonitor.cs    coleta de CPU/RAM/disco/processos
   Optimizer.cs        rotinas de otimização e proteções
   FileCleaner.cs      varredura/remoção segura de arquivos (idade, links, arquivos em uso)
   CleanupTarget.cs    catálogo de categorias da limpeza profunda
   DeepCleaner.cs      medição e execução da limpeza por categoria
+  StartupManager.cs   leitura e ativação/desativação de programas de inicialização
+  LargeFileScanner.cs análise de disco (maiores arquivos)
   MonitorEngine.cs    laço de monitoramento, histerese, cooldown e eventos
   ActionLogger.cs     log em arquivo
   SelfTest.cs         autodiagnóstico (--selftest, --scan-cleanup)
@@ -315,8 +390,10 @@ Ui/
   ViewModels.cs       linhas de processo, histórico e limpeza
 MainWindow.xaml(.cs)  painel principal
 WidgetWindow.xaml(.cs) widget flutuante com os medidores
-SettingsWindow.xaml   configurações
+SettingsWindow.xaml   configurações + ferramentas
 DeepCleanWindow.xaml  tela de limpeza profunda
+StartupWindow.xaml    gerenciador de inicialização
+LargeFilesWindow.xaml análise de arquivos grandes
 ```
 
 ## Licença

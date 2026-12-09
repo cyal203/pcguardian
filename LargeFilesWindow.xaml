@@ -1,0 +1,138 @@
+<Window x:Class="PcGuardian.LargeFilesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Arquivos grandes · Guardião de Recursos"
+        Width="920" Height="720" MinWidth="700" MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
+        FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Grid Margin="18,14,18,12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Cabeçalho -->
+        <Grid Grid.Row="0" Margin="2,0,2,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Orientation="Horizontal">
+                <Image x:Name="HeaderIcon" Width="36" Height="36" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="Arquivos grandes" FontSize="18" FontWeight="SemiBold" />
+                    <TextBlock Text="Encontre o que está ocupando espaço antes de apagar qualquer coisa"
+                               Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Fechar"
+                    Click="Close_Click" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Filtros -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="Pasta" Foreground="{StaticResource Muted}" FontSize="11.5"
+                           VerticalAlignment="Center" Margin="0,0,8,0" />
+
+                <TextBox Grid.Column="1" x:Name="FolderBox" Style="{StaticResource Input}"
+                         VerticalAlignment="Center" MinWidth="220" />
+
+                <Button Grid.Column="2" x:Name="BrowseBtn" Style="{StaticResource Ghost}"
+                        Content="Escolher…" FontSize="11.5" Padding="10,6"
+                        Click="Browse_Click" Margin="8,0,0,0" />
+
+                <TextBlock Grid.Column="3" Text="Acima de" Foreground="{StaticResource Muted}"
+                           FontSize="11.5" VerticalAlignment="Center" Margin="14,0,8,0" />
+
+                <TextBox Grid.Column="4" x:Name="MinMbBox" Style="{StaticResource Input}"
+                         Text="100" Width="64" VerticalAlignment="Center" />
+
+                <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="10,0,0,0">
+                    <TextBlock Text="MB" Foreground="{StaticResource Muted}" FontSize="11.5"
+                               VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <Button x:Name="ScanBtn" Style="{StaticResource Pill}" Content="Analisar"
+                            Click="Scan_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Resumo -->
+        <Grid Grid.Row="2" Margin="2,0,2,8">
+            <TextBlock x:Name="SummaryText" Foreground="{StaticResource Muted}" FontSize="11.5"
+                       TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+            <TextBlock x:Name="StatusText" Foreground="{StaticResource Faint}" FontSize="10.5"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Lista -->
+        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="10">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="Items">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#0B1220" BorderBrush="{StaticResource Line}"
+                                    BorderThickness="1" CornerRadius="10"
+                                    Padding="12,8" Margin="0,0,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="12.5"
+                                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Foreground="{StaticResource Faint}"
+                                                   FontSize="10.5" Margin="0,2,0,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding Path}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding SizeText}" FontSize="12.5"
+                                                   FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Margin="0,0,12,0" />
+                                        <Button Style="{StaticResource Ghost}" Content="Abrir local"
+                                                FontSize="11" Padding="9,5" Click="OpenLocation_Click" />
+                                        <Button Style="{StaticResource Danger}" Content="Lixeira"
+                                                FontSize="11" Padding="9,5" Margin="6,0,0,0"
+                                                Click="Recycle_Click" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Rodapé -->
+        <Grid Grid.Row="4" Margin="2,10,2,0">
+            <TextBlock Foreground="{StaticResource Faint}" FontSize="10.5" TextWrapping="Wrap"
+                       VerticalAlignment="Center" Margin="0,0,12,0"
+                       Text="A análise ignora AppData, lixeira, pastas de sistema e atalhos. “Lixeira” manda o arquivo para a lixeira do Windows, de onde ainda pode ser restaurado." />
+        </Grid>
+    </Grid>
+</Window>

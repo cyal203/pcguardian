@@ -13,7 +13,8 @@ public sealed class TrayIcon : IDisposable
 
     public System.Windows.Media.ImageSource WindowIcon { get; }
 
-    public TrayIcon(Action open, Action optimize, Action deepClean, Action toggleWidget,
+    public TrayIcon(Action open, Action optimize, Action deepClean, Action startup,
+        Action largeFiles, Action flushDns, Action toggleWidget,
         Action toggleAutomation, Action settings, Action exit)
     {
         _icon = AppIcons.LoadTrayIcon();
@@ -30,6 +31,9 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new WinForms.ToolStripMenuItem("Abrir painel", null, (_, _) => open()));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Otimizar agora", null, (_, _) => optimize()));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Limpeza profunda…", null, (_, _) => deepClean()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Inicialização do Windows…", null, (_, _) => startup()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Arquivos grandes…", null, (_, _) => largeFiles()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Limpar cache DNS", null, (_, _) => flushDns()));
 
         _widgetItem = new WinForms.ToolStripMenuItem("Ocultar widget", null, (_, _) => toggleWidget());
         menu.Items.Add(_widgetItem);

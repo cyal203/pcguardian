@@ -3,7 +3,10 @@ namespace PcGuardian.Core;
 public enum CleanupKind
 {
     Folder,
-    RecycleBin
+    RecycleBin,
+
+    /// <summary>Não apaga arquivos: pede ao Windows para esvaziar o cache de nomes (DNS).</summary>
+    DnsCache
 }
 
 /// <summary>Uma categoria da limpeza profunda.</summary>
@@ -25,12 +28,19 @@ public sealed class CleanupTarget
 
     /// <summary>Caches são recriados pelo programa: podem ser apagados em qualquer idade.</summary>
     public bool IgnoreAge { get; init; }
+
+    /// <summary>Máscara dos arquivos que podem ser apagados (ex.: <c>thumbcache_*.db</c>).</summary>
+    public string Pattern { get; init; } = "*";
+
+    /// <summary>Falso quando só os arquivos da própria pasta interessam (sem subpastas).</summary>
+    public bool Recursive { get; init; } = true;
 }
 
 /// <summary>Monta a lista de categorias conhecidas de temporários, caches e restos de sistema.</summary>
 public static class CleanupCatalog
 {
     public const string BrowserGroup = "Navegadores";
+    public const string AppGroup = "Aplicativos";
     public const string TempGroup = "Temporários e caches";
     public const string SystemGroup = "Sistema";
 
@@ -77,6 +87,7 @@ public static class CleanupCatalog
     {
         var targets = new List<CleanupTarget>();
         targets.AddRange(BuildBrowsers());
+        targets.AddRange(BuildApplications());
         targets.AddRange(BuildTemporary());
         targets.AddRange(BuildSystem());
         return targets;
@@ -206,6 +217,54 @@ public static class CleanupCatalog
         }
     }
 
+    // ------------------------------------------------------------- aplicativos
+
+    /// <summary>
+    /// Caches de aplicativos que usam a mesma estrutura dos navegadores (Chromium/Electron).
+    /// Só a pasta de cache é apagada: conversas, arquivos enviados e login ficam intactos.
+    /// </summary>
+    private static IEnumerable<CleanupTarget> BuildApplications()
+    {
+        var list = new List<CleanupTarget>();
+
+        AddAppCache(list, "discord", "Discord",
+            Path.Combine(RoamingAppData, "discord"), "discord");
+
+        AddAppCache(list, "slack", "Slack",
+            Path.Combine(RoamingAppData, "Slack"), "slack");
+
+        AddAppCache(list, "teams-classic", "Microsoft Teams (clássico)",
+            Path.Combine(RoamingAppData, @"Microsoft\Teams"), "Teams");
+
+        return list;
+    }
+
+    private static void AddAppCache(
+        List<CleanupTarget> list, string id, string label, string root, params string[] processes)
+    {
+        var paths = ChromiumCacheDirs
+            .Select(relative => Path.Combine(root, relative))
+            .ToList();
+
+        var existing = paths
+            .Where(Directory.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (existing.Count == 0) return;
+
+        list.Add(new CleanupTarget
+        {
+            Id = id,
+            Label = label,
+            Group = AppGroup,
+            Description = "Cache de páginas e de código do aplicativo. Conversas, arquivos e login ficam intactos.",
+            Paths = existing,
+            ProcessNames = processes,
+            IgnoreAge = true
+        });
+    }
+
     // ------------------------------------------------------------- temporários
 
     private static IEnumerable<CleanupTarget> BuildTemporary()
@@ -251,6 +310,26 @@ public static class CleanupCatalog
                 Path.Combine(LocalAppData, @"Intel\ShaderCache")
             });
 
+        AddFolderTarget(list, "thumbnails", "Miniaturas de pastas", TempGroup,
+            "Pré-visualizações de imagens e vídeos (thumbcache). O Explorer recria conforme você navega.",
+            new[] { Path.Combine(LocalAppData, @"Microsoft\Windows\Explorer") },
+            ignoreAge: true, pattern: "thumbcache_*.db");
+
+        AddFolderTarget(list, "inetcache", "Cache de Internet de aplicativos", TempGroup,
+            "Cache HTTP usado por aplicativos e pelo antigo Internet Explorer (INetCache).",
+            new[] { Path.Combine(LocalAppData, @"Microsoft\Windows\INetCache") },
+            ignoreAge: true);
+
+        AddFolderTarget(list, "rdp-cache", "Cache de área de trabalho remota", TempGroup,
+            "Miniaturas e bitmaps de sessões RDP; são baixados de novo ao reconectar.",
+            new[] { Path.Combine(LocalAppData, @"Microsoft\Terminal Server Client\Cache") },
+            ignoreAge: true);
+
+        AddFolderTarget(list, "store-cache", "Cache da Microsoft Store", TempGroup,
+            "Catálogo e imagens da loja. Não afeta aplicativos instalados nem sua conta.",
+            new[] { Path.Combine(LocalAppData, @"Packages\Microsoft.WindowsStore_8wekyb3d8bbwe\LocalCache") },
+            ignoreAge: true);
+
         return list;
     }
 
@@ -285,6 +364,39 @@ public static class CleanupCatalog
             requiresAdmin: true,
             processes: new[] { "TiWorker", "TrustedInstaller" });
 
+        AddFolderTarget(list, "minidumps", "Despejos de memória do Windows", SystemGroup,
+            "Minidespejos gravados quando o Windows ou um driver falha (pasta Minidump).",
+            new[] { Path.Combine(WindowsDir, "Minidump") },
+            requiresAdmin: true, pattern: "*.dmp");
+
+        var memoryDump = Path.Combine(WindowsDir, "MEMORY.DMP");
+        if (File.Exists(memoryDump))
+        {
+            AddFolderTarget(list, "memory-dump", "Despejo completo de memória", SystemGroup,
+                "Arquivo MEMORY.DMP gerado por uma tela azul; pode ter o tamanho da sua RAM.",
+                new[] { WindowsDir },
+                requiresAdmin: true, pattern: "MEMORY.DMP", recursive: false);
+        }
+
+        AddFolderTarget(list, "cbs-logs", "Logs de manutenção do Windows", SystemGroup,
+            "Histórico de CBS/DISM usado para diagnosticar atualizações. O Windows recria os arquivos.",
+            new[]
+            {
+                Path.Combine(WindowsDir, @"Logs\CBS"),
+                Path.Combine(WindowsDir, @"Logs\DISM")
+            },
+            requiresAdmin: true, pattern: "*.log");
+
+        list.Add(new CleanupTarget
+        {
+            Id = "dns-cache",
+            Label = "Cache DNS",
+            Group = SystemGroup,
+            Description = "Esvazia o cache de nomes do Windows. Útil quando um site mudou de endereço " +
+                          "ou há erro de rede. Não libera espaço em disco.",
+            Kind = CleanupKind.DnsCache
+        });
+
         list.Add(new CleanupTarget
         {
             Id = "recycle-bin",
@@ -299,7 +411,8 @@ public static class CleanupCatalog
 
     private static void AddFolderTarget(
         List<CleanupTarget> list, string id, string label, string group, string description,
-        IEnumerable<string> paths, bool requiresAdmin = false, string[]? processes = null)
+        IEnumerable<string> paths, bool requiresAdmin = false, string[]? processes = null,
+        bool ignoreAge = false, string pattern = "*", bool recursive = true)
     {
         var existing = paths.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (existing.Count == 0) return;
@@ -312,7 +425,10 @@ public static class CleanupCatalog
             Description = description,
             Paths = existing,
             RequiresAdmin = requiresAdmin,
-            ProcessNames = processes ?? Array.Empty<string>()
+            ProcessNames = processes ?? Array.Empty<string>(),
+            IgnoreAge = ignoreAge,
+            Pattern = pattern,
+            Recursive = recursive
         });
     }
 

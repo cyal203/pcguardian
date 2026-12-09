@@ -215,15 +215,19 @@ public sealed class Optimizer
 
                     process.PriorityClass = ProcessPriorityClass.BelowNormal;
 
+                    var efficiency = rule.UseEfficiencyMode &&
+                                     NativeMethods.TrySetEfficiencyMode(target.Pid, true);
+
                     lock (_throttleLock)
                     {
                         _throttled.RemoveAll(t => t.Pid == target.Pid && t.Start == target.Start);
                         _throttled.Add(new ThrottleEntry(
                             target.Pid, target.Start, target.Original,
-                            DateTime.UtcNow.AddSeconds(Math.Max(15, rule.RestorePriorityAfterSeconds))));
+                            DateTime.UtcNow.AddSeconds(Math.Max(15, rule.RestorePriorityAfterSeconds)),
+                            efficiency));
                     }
 
-                    changed.Add($"{target.Name} ({target.Cpu:F0}%)");
+                    changed.Add($"{target.Name} ({target.Cpu:F0}%)" + (efficiency ? " ⚡" : ""));
                 }
                 catch
                 {
@@ -273,6 +277,7 @@ public sealed class Optimizer
                 using var process = Process.GetProcessById(entry.Pid);
                 if (process.StartTime != entry.Start) continue;
                 process.PriorityClass = entry.Original;
+                if (entry.Efficiency) NativeMethods.TrySetEfficiencyMode(entry.Pid, false);
                 restored++;
             }
             catch
@@ -302,6 +307,7 @@ public sealed class Optimizer
                 using var process = Process.GetProcessById(entry.Pid);
                 if (process.StartTime != entry.Start) continue;
                 process.PriorityClass = entry.Original;
+                if (entry.Efficiency) NativeMethods.TrySetEfficiencyMode(entry.Pid, false);
                 restored++;
             }
             catch
@@ -428,7 +434,8 @@ public sealed class Optimizer
         };
     }
 
-    private sealed record ThrottleEntry(int Pid, DateTime Start, ProcessPriorityClass Original, DateTime RestoreAt);
+    private sealed record ThrottleEntry(
+        int Pid, DateTime Start, ProcessPriorityClass Original, DateTime RestoreAt, bool Efficiency);
 
     private static IEnumerable<Process> SafeGetProcesses()
     {

@@ -45,6 +45,7 @@ public partial class SettingsWindow : Window
         CpuConsecutive.Text = c.Cpu.Consecutive.ToString(CultureInfo.CurrentCulture);
         CpuCooldown.Text = c.Cpu.CooldownSeconds.ToString(CultureInfo.CurrentCulture);
         CpuLower.IsChecked = c.Cpu.LowerPriority;
+        CpuEfficiency.IsChecked = c.Cpu.UseEfficiencyMode;
         CpuProcThreshold.Text = c.Cpu.ProcessCpuThreshold.ToString("0.#", CultureInfo.CurrentCulture);
         CpuMax.Text = c.Cpu.MaxProcesses.ToString(CultureInfo.CurrentCulture);
         CpuRestore.Text = c.Cpu.RestorePriorityAfterSeconds.ToString(CultureInfo.CurrentCulture);
@@ -95,6 +96,21 @@ public partial class SettingsWindow : Window
         {
             CheckUpdatesBtn.IsEnabled = true;
         }
+    }
+
+    private void OpenStartup_Click(object sender, RoutedEventArgs e) =>
+        new StartupWindow { Owner = this }.ShowDialog();
+
+    private void OpenLargeFiles_Click(object sender, RoutedEventArgs e) =>
+        new LargeFilesWindow { Owner = this }.ShowDialog();
+
+    private void FlushDns_Click(object sender, RoutedEventArgs e)
+    {
+        var ok = NativeMethods.FlushDnsCache();
+
+        DnsStatus.Text = ok
+            ? "Cache DNS esvaziado agora."
+            : "O Windows recusou esvaziar o cache DNS.";
     }
 
     private void WidgetOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -190,6 +206,7 @@ public partial class SettingsWindow : Window
         _config.Cpu.Consecutive = cpuConsecutive;
         _config.Cpu.CooldownSeconds = cpuCooldown;
         _config.Cpu.LowerPriority = CpuLower.IsChecked == true;
+        _config.Cpu.UseEfficiencyMode = CpuEfficiency.IsChecked == true;
         _config.Cpu.ProcessCpuThreshold = cpuProc;
         _config.Cpu.MaxProcesses = cpuMax;
         _config.Cpu.RestorePriorityAfterSeconds = cpuRestore;

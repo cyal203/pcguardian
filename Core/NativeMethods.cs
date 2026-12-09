@@ -95,6 +95,62 @@ internal static class NativeMethods
         }
     }
 
+    // ---------- Modo eficiência (EcoQoS) ----------
+
+    private const uint PROCESS_SET_INFORMATION = 0x0200;
+    private const int ProcessPowerThrottling = 4;
+    private const uint PROCESS_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+    private const uint PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION = 0x4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessInformation(
+        IntPtr hProcess, int informationClass,
+        ref PROCESS_POWER_THROTTLING_STATE information, int informationLength);
+
+    /// <summary>
+    /// Liga/desliga o "modo eficiência" do Windows (EcoQoS): o processo continua rodando,
+    /// mas o escalonador prefere núcleos de baixo consumo e reduz a frequência.
+    /// </summary>
+    public static bool TrySetEfficiencyMode(int processId, bool enabled)
+    {
+        var handle = OpenProcess(
+            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SET_INFORMATION, false, processId);
+        if (handle == IntPtr.Zero) return false;
+
+        try
+        {
+            var mask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
+                       PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+
+            var state = new PROCESS_POWER_THROTTLING_STATE
+            {
+                Version = 1,
+                ControlMask = mask,
+                StateMask = enabled ? mask : 0
+            };
+
+            return SetProcessInformation(
+                handle, ProcessPowerThrottling, ref state,
+                Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
     // ---------- Lista de standby ----------
 
     private const int SystemMemoryListInformation = 80;
@@ -194,6 +250,18 @@ internal static class NativeMethods
         }
     }
 
+    // ---------- Cache DNS ----------
+
+    [DllImport("dnsapi.dll")]
+    private static extern bool DnsFlushResolverCache();
+
+    /// <summary>Esvazia o cache de resolução de nomes do Windows.</summary>
+    public static bool FlushDnsCache()
+    {
+        try { return DnsFlushResolverCache(); }
+        catch { return false; }
+    }
+
     // ---------- Lixeira ----------
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -223,6 +291,53 @@ internal static class NativeMethods
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHQueryRecycleBin(string? pszRootPath, ref SHQUERYRBINFO pSHQueryRBInfo);
+
+    // ---------- Enviar arquivo para a lixeira ----------
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEOPSTRUCT
+    {
+        public IntPtr hwnd;
+        public uint wFunc;
+        public string pFrom;
+        public string? pTo;
+        public ushort fFlags;
+        public bool fAnyOperationsAborted;
+        public IntPtr hNameMappings;
+        public string? lpszProgressTitle;
+    }
+
+    private const uint FO_DELETE = 3;
+
+    private const ushort FOF_SILENT = 0x0004;
+    private const ushort FOF_NOCONFIRMATION = 0x0010;
+    private const ushort FOF_ALLOWUNDO = 0x0040;
+    private const ushort FOF_NOERRORUI = 0x0400;
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHFileOperation(ref SHFILEOPSTRUCT fileOp);
+
+    /// <summary>Envia um arquivo para a lixeira (recuperável), sem confirmação do Windows.</summary>
+    public static bool TryRecycleFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
+
+        try
+        {
+            var operation = new SHFILEOPSTRUCT
+            {
+                wFunc = FO_DELETE,
+                pFrom = path + "\0",
+                fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI
+            };
+
+            return SHFileOperation(ref operation) == 0 && !operation.fAnyOperationsAborted;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     /// <summary>Mede a lixeira de todas as unidades (tamanho e quantidade de itens).</summary>
     public static bool TryGetRecycleBinInfo(out long bytes, out long items)
