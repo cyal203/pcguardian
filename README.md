@@ -6,6 +6,8 @@ uma otimização automaticamente quando cada métrica passa do limite configurad
 Interface em WPF (.NET 9), sem dependências externas: gráficos e medidores são desenhados pelo
 próprio app.
 
+![Painel do Guardião de Recursos](docs/screenshot-main.png)
+
 ---
 
 ## O que ele faz
