@@ -267,7 +267,8 @@ pode ser recusada sem prejuízo — a prioridade continua sendo reduzida.
 - Inclui os **caches dos navegadores** (pode ser desligado nas configurações). Se o navegador estiver
   aberto, o cache dele é adiado.
 - Esvazia a lixeira sem confirmação — por isso a rotina só roda acima do limite e com tempo de
-  espera entre execuções.
+  espera entre execuções. Se a lixeira já estiver vazia, isso é reconhecido como normal (o Windows
+  devolve `E_UNEXPECTED`), em vez de aparecer como falha.
 
 ### Limpeza profunda
 
