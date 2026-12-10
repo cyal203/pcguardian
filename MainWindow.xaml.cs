@@ -58,6 +58,11 @@ public partial class MainWindow : Window
         _config = config;
         _engine = engine;
 
+        // O ranking de processos só interessa com o painel visível: enumerar
+        // centenas de processos a cada segundo custa CPU e memória à toa.
+        _engine.TrackProcesses = IsVisible;
+        IsVisibleChanged += (_, _) => _engine.TrackProcesses = IsVisible;
+
         ProcList.ItemsSource = _rows;
         LogList.ItemsSource = _log;
 
@@ -779,6 +784,7 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _engine.TrackProcesses = IsVisible;
         _engine.Start();
         RenderStatus();
 

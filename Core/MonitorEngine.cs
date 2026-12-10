@@ -23,11 +23,12 @@ public sealed class MonitorEngine : IDisposable
 
     private bool _weeklyRunning;
     private DateTime _nextWeeklyCheckUtc = DateTime.MinValue;
+    private bool _trackProcesses = true;
 
     public MonitorEngine(AppConfig config)
     {
         _config = config;
-        _monitor = new SystemMonitor(config);
+        _monitor = new SystemMonitor(config) { TrackProcesses = _trackProcesses };
         _optimizer = new Optimizer(config);
     }
 
@@ -38,6 +39,21 @@ public sealed class MonitorEngine : IDisposable
     public bool AutomationEnabled { get; set; } = true;
     public bool IsRunning { get; private set; }
     public AppConfig Config => _config;
+
+    /// <summary>
+    /// Liga a leitura da lista de processos (ranking do painel). O painel desliga
+    /// enquanto está na bandeja para não gastar CPU com uma lista que ninguém vê.
+    /// </summary>
+    public bool TrackProcesses
+    {
+        get => _trackProcesses;
+        set
+        {
+            _trackProcesses = value;
+            _monitor.TrackProcesses = value;
+        }
+    }
+
     public string DriveRoot => _monitor.DriveRoot;
     public static bool IsElevated => Optimizer.IsElevated;
 
@@ -80,7 +96,7 @@ public sealed class MonitorEngine : IDisposable
     public void ApplyConfig()
     {
         Stop();
-        _monitor = new SystemMonitor(_config);
+        _monitor = new SystemMonitor(_config) { TrackProcesses = _trackProcesses };
         _optimizer = new Optimizer(_config);
         _lastRun.Clear();
         _streak.Clear();

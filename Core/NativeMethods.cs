@@ -267,19 +267,46 @@ internal static class NativeMethods
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? rootPath, uint flags);
 
-    /// <summary>Esvazia a lixeira sem confirmação, som ou barra de progresso.</summary>
-    public static bool TryEmptyRecycleBin()
+    internal enum RecycleBinOutcome
+    {
+        Emptied,
+        AlreadyEmpty,
+        Failed
+    }
+
+    /// <summary>
+    /// Esvazia a lixeira sem confirmação, som ou barra de progresso.
+    /// Com a lixeira já vazia o Windows devolve <c>E_UNEXPECTED</c> (0x8000FFFF);
+    /// isso não é falha — confirmamos o estado e devolvemos <c>AlreadyEmpty</c>.
+    /// </summary>
+    public static RecycleBinOutcome EmptyRecycleBin()
     {
         const uint NO_CONFIRMATION = 0x1, NO_PROGRESS_UI = 0x2, NO_SOUND = 0x4;
+
         try
         {
-            return SHEmptyRecycleBin(IntPtr.Zero, null, NO_CONFIRMATION | NO_PROGRESS_UI | NO_SOUND) == 0;
+            if (TryGetRecycleBinInfo(out var bytes, out var items) && bytes <= 0 && items <= 0)
+                return RecycleBinOutcome.AlreadyEmpty;
+
+            var result = SHEmptyRecycleBin(
+                IntPtr.Zero, null, NO_CONFIRMATION | NO_PROGRESS_UI | NO_SOUND);
+
+            if (result == 0) return RecycleBinOutcome.Emptied;
+
+            // Corrida: algo pode ter esvaziado a lixeira entre a consulta e a chamada.
+            if (TryGetRecycleBinInfo(out bytes, out items) && bytes <= 0 && items <= 0)
+                return RecycleBinOutcome.AlreadyEmpty;
+
+            return RecycleBinOutcome.Failed;
         }
         catch
         {
-            return false;
+            return RecycleBinOutcome.Failed;
         }
     }
+
+    /// <summary>Verdadeiro quando a lixeira ficou vazia (esvaziada agora ou já estava).</summary>
+    public static bool TryEmptyRecycleBin() => EmptyRecycleBin() != RecycleBinOutcome.Failed;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct SHQUERYRBINFO

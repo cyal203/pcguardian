@@ -108,7 +108,12 @@ public static class ReleaseNotesStore
             fetched = null;
         }
 
-        if (fetched is null || string.IsNullOrWhiteSpace(fetched.Body)) return cached;
+        if (fetched is null || string.IsNullOrWhiteSpace(fetched.Body))
+        {
+            // Sem internet, só reaproveita o cache se ele for desta mesma versão.
+            // Mostrar as notas de outra versão confundiria o que mudou de verdade.
+            return cached is not null && SameVersion(cached.Version, version) ? cached : null;
+        }
 
         fetched.AutoShown = cached is not null && SameVersion(cached.Version, version) && cached.AutoShown;
         Save(fetched);

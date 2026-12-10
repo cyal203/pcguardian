@@ -386,8 +386,12 @@ public sealed class Optimizer
         {
             if (execute)
             {
-                var ok = NativeMethods.TryEmptyRecycleBin();
-                parts.Add(ok ? "Lixeira esvaziada" : "Lixeira: não foi possível esvaziar");
+                parts.Add(NativeMethods.EmptyRecycleBin() switch
+                {
+                    NativeMethods.RecycleBinOutcome.Emptied => "Lixeira esvaziada",
+                    NativeMethods.RecycleBinOutcome.AlreadyEmpty => "Lixeira já estava vazia",
+                    _ => "Lixeira: não foi possível esvaziar"
+                });
             }
             else
             {

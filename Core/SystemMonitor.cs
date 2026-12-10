@@ -29,6 +29,7 @@ public sealed class SystemMonitor
     private ulong _prevIdle, _prevKernel, _prevUser;
     private readonly Dictionary<int, (TimeSpan Cpu, DateTime At)> _processCache = new();
     private bool _hasCpuBaseline;
+    private IReadOnlyList<ProcessSample> _processSnapshot = Array.Empty<ProcessSample>();
 
     public SystemMonitor(AppConfig config)
     {
@@ -43,6 +44,14 @@ public sealed class SystemMonitor
     }
 
     public string DriveRoot => _driveRoot;
+
+    /// <summary>
+    /// Enumerar todos os processos (e ler CPU/memória de cada um) custa alguns
+    /// milissegundos e centenas de KB por amostra. Enquanto o painel está oculto na
+    /// bandeja ninguém vê esse ranking, então a última lista é reaproveitada; a CPU,
+    /// a RAM e o disco continuam sendo medidos normalmente a cada amostra.
+    /// </summary>
+    public bool TrackProcesses { get; set; } = true;
 
     public static string ResolveDrive(string? configured)
     {
@@ -64,7 +73,12 @@ public sealed class SystemMonitor
         var cpu = SampleCpu();
         var (ramUsed, ramTotal) = SampleMemory();
         var (diskUsed, diskFree, diskTotal) = SampleDisk();
-        var processes = SampleProcesses(now);
+
+        // A primeira amostra (ou o painel aberto) sempre lê a lista completa.
+        if (TrackProcesses || _processSnapshot.Count == 0)
+            _processSnapshot = SampleProcesses(now);
+
+        var processes = _processSnapshot;
 
         var ramPercent = ramTotal > 0 ? ramUsed / ramTotal * 100.0 : 0;
 

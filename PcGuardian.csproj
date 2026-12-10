@@ -11,7 +11,7 @@
     <AssemblyName>PcGuardian</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <Company>PcGuardian</Company>
     <Product>Guardião de Recursos</Product>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>

@@ -24,7 +24,8 @@ entre execuções e pode ser ligada/desligada individualmente no painel.
 Também disponível:
 
 - Medidores circulares com marca do limite, gráfico dos últimos 90 segundos e ranking de processos
-  por RAM/CPU.
+  por RAM/CPU. O ranking **pausa enquanto o painel está na bandeja** (ninguém o vê): CPU, RAM e
+  disco continuam sendo medidos a cada amostra, e a lista volta a atualizar assim que o painel abre.
 - **Otimizar agora** (executa as três rotinas na hora), pausar a automação e encerrar/rebaixar a
   prioridade de um processo manualmente.
 - **Limpeza profunda** sob demanda: temporários, relatórios de erro, caches de shaders, miniaturas,
@@ -429,7 +430,7 @@ Core/
   AppConfig.cs        regras e limites (JSON)
   ConfigStore.cs      persistência + início com o Windows
   NativeMethods.cs    P/Invoke (memória, CPU, working set, standby, EcoQoS, lixeira, DNS, tema escuro)
-  SystemMonitor.cs    coleta de CPU/RAM/disco/processos
+  SystemMonitor.cs    coleta de CPU/RAM/disco/processos (ranking pausado com o painel oculto)
   Optimizer.cs        rotinas de otimização e proteções
   FileCleaner.cs      varredura/remoção segura de arquivos (idade, links, arquivos em uso)
   CleanupTarget.cs    catálogo de categorias da limpeza profunda
