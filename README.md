@@ -39,8 +39,9 @@ Também disponível:
   aliviados — recursos que os utilitários comerciais vendem como “turbo”.
 - **Limpeza semanal automática** (uma vez a cada 7 dias), executada na próxima inicialização caso o
   PC estivesse desligado na hora marcada.
-- **Widget na área de trabalho**: os três medidores em uma janela flutuante que você arrasta para
-  onde quiser, com transparência ajustável e opção de ficar sempre visível.
+- **Widget na área de trabalho**: recolhido num canto do monitor (só CPU, RAM e disco) ou expandido
+  com os três medidores; arraste para onde quiser, com transparência ajustável e opção de ficar
+  sempre visível. Modo e posição ficam salvos.
 - **Atualização automática** pelo GitHub Releases: baixa o novo executável, confere o SHA-256 e
   reinicia sozinho.
 - **Backup e volta de versão**: antes de cada atualização o app guarda o executável atual; a tela
@@ -357,20 +358,26 @@ espaço em disco e não mexe em configurações de rede.
 
 ### Widget na área de trabalho
 
-O botão **Widget** (no cabeçalho), o menu da bandeja ou as **Configurações** mostram uma janela
-flutuante compacta com os três medidores, sobre a área de trabalho.
+O botão **Widget** (no cabeçalho), o menu da bandeja ou as **Configurações** mostram o widget
+flutuante com os medidores, sobre a área de trabalho.
 
-- **Mover**: arraste o widget com o botão esquerdo em qualquer ponto (menos no controle de
-  transparência). A posição fica salva e é restaurada ao abrir o programa.
-- **Transparência**: use o controle **Opacidade** na base do widget, a barra nas configurações ou
-  **Ctrl + roda do mouse** sobre ele (20% a 100%). O valor fica salvo.
+- **Recolhido (padrão)**: uma faixa pequena num canto do monitor com CPU, RAM e disco em miniatura.
+  **Clique** na faixa para expandir; **arraste** para mudar de canto. Os números ficam vermelhos ao
+  passar do limite configurado.
+- **Expandido**: os três medidores grandes. O botão **–** no cabeçalho recolhe de volta ao canto mais
+  próximo do monitor onde o widget está.
+- **Mover**: arraste com o botão esquerdo em qualquer ponto (menos nos controles). A posição fica
+  salva separadamente para cada modo e monitor, e é restaurada ao abrir o programa.
+- **Transparência**: use o controle **Opacidade** na base do widget expandido, a barra nas
+  configurações ou **Ctrl + roda do mouse** sobre ele (20% a 100%). O valor fica salvo.
 - **Sempre visível**: o botão **fixar** alterna entre ficar sobre as outras janelas (padrão) ou no
   nível normal. O estado é lembrado.
-- **Duplo clique** abre o painel principal; **✕** oculta o widget (reabra pelo botão, pela bandeja ou
-  nas configurações).
+- **Duplo clique** (expandido) abre o painel principal; **✕** oculta o widget (reabra pelo botão,
+  pela bandeja ou nas configurações).
+- Em **Configurações → Widget**, marque **Começar recolhido no canto** para abrir direto no modo
+  compacto, ou desmarque para abrir expandido.
 - O widget não aparece no Alt+Tab nem na barra de tarefas, e continua atualizando mesmo com o painel
   principal oculto na bandeja.
-- Os medidores usam os mesmos limites das regras: ficam vermelhos ao passar do limite configurado.
 
 ---
 

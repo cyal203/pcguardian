@@ -67,6 +67,7 @@ public partial class SettingsWindow : Window
 
         WidgetEnabled.IsChecked = c.Widget.Enabled;
         WidgetTop.IsChecked = c.Widget.AlwaysOnTop;
+        WidgetCollapsed.IsChecked = c.Widget.Collapsed;
         WidgetOpacity.Value = Math.Clamp(c.Widget.Opacity, 0.2, 1.0) * 100;
         WidgetOpacityText.Text = $"{WidgetOpacity.Value:0}%";
 
@@ -261,6 +262,7 @@ public partial class SettingsWindow : Window
 
         _config.Widget.Enabled = WidgetEnabled.IsChecked == true;
         _config.Widget.AlwaysOnTop = WidgetTop.IsChecked == true;
+        _config.Widget.Collapsed = WidgetCollapsed.IsChecked == true;
         _config.Widget.Opacity = Math.Clamp(WidgetOpacity.Value / 100.0, 0.2, 1.0);
 
         _config.Updates.Enabled = UpdateEnabled.IsChecked == true;

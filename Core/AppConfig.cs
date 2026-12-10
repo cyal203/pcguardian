@@ -121,9 +121,19 @@ public sealed class WidgetRule
     /// <summary>Transparência da janela: 0,2 (bem apagado) a 1,0 (opaco).</summary>
     public double Opacity { get; set; } = 0.9;
 
-    /// <summary>Posição na tela. Nulo = canto inferior direito da área de trabalho.</summary>
+    /// <summary>
+    /// Recolhido no canto: mostra só os três indicadores e o botão de expandir.
+    /// Desmarcado, mostra os medidores grandes (modo fixo).
+    /// </summary>
+    public bool Collapsed { get; set; } = true;
+
+    /// <summary>Posição no modo expandido. Nulo = canto inferior direito.</summary>
     public double? Left { get; set; }
     public double? Top { get; set; }
+
+    /// <summary>Posição no modo recolhido. Nulo = canto mais próximo.</summary>
+    public double? CollapsedLeft { get; set; }
+    public double? CollapsedTop { get; set; }
 }
 
 /// <summary>Atualizações automáticas a partir das Releases do GitHub.</summary>
