@@ -163,7 +163,7 @@ internal static class NativeMethods
     /// <summary>Esvazia a lista de standby. Retorna 0 em caso de sucesso.</summary>
     public static int PurgeStandbyList()
     {
-        EnablePrivilege("SeProfileSingleProcessPrivilege");
+        var enabled = EnablePrivilege("SeProfileSingleProcessPrivilege");
 
         var buffer = Marshal.AllocHGlobal(sizeof(int));
         try
@@ -182,6 +182,10 @@ internal static class NativeMethods
         finally
         {
             Marshal.FreeHGlobal(buffer);
+
+            // Higiene: o privilégio só é necessário durante a chamada. Devolver o
+            // token ao estado anterior evita deixá-lo habilitado no processo inteiro.
+            if (enabled) DisablePrivilege("SeProfileSingleProcessPrivilege");
         }
     }
 
@@ -226,7 +230,12 @@ internal static class NativeMethods
     [DllImport("kernel32.dll")]
     private static extern IntPtr GetCurrentProcess();
 
-    private static bool EnablePrivilege(string name)
+    private static bool EnablePrivilege(string name) => SetPrivilege(name, SE_PRIVILEGE_ENABLED);
+
+    /// <summary>Desabilita um privilégio que a própria chamada habilitou.</summary>
+    private static bool DisablePrivilege(string name) => SetPrivilege(name, 0);
+
+    private static bool SetPrivilege(string name, uint attributes)
     {
         if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out var token))
             return false;
@@ -238,7 +247,7 @@ internal static class NativeMethods
             var tp = new TOKEN_PRIVILEGES
             {
                 PrivilegeCount = 1,
-                Privilege = new LUID_AND_ATTRIBUTES { Luid = luid, Attributes = SE_PRIVILEGE_ENABLED }
+                Privilege = new LUID_AND_ATTRIBUTES { Luid = luid, Attributes = attributes }
             };
 
             return AdjustTokenPrivileges(token, false, ref tp, 0, IntPtr.Zero, IntPtr.Zero)

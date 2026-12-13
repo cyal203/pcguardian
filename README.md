@@ -242,7 +242,8 @@ pouca RAM e disco lento, ajuda mais.
 
 Opcionalmente o app esvazia a **lista de standby** (`NtSetSystemInformation`), que é cache de
 arquivos — isso devolve memória livre de imediato, mas o próximo acesso a arquivos fica mais lento.
-Exige privilégio de administrador.
+Exige privilégio de administrador; o privilégio é habilitado só durante a chamada e devolvido ao
+estado anterior em seguida.
 
 Processos do sistema e o próprio app nunca são tocados. Navegadores podem recarregar abas após a
 redução — é o comportamento esperado.

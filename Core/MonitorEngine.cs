@@ -22,6 +22,7 @@ public sealed class MonitorEngine : IDisposable
     private readonly object _lifecycle = new();
 
     private bool _weeklyRunning;
+    private bool _weeklyWasEnabled;
     private DateTime _nextWeeklyCheckUtc = DateTime.MinValue;
     private bool _trackProcesses = true;
 
@@ -30,6 +31,7 @@ public sealed class MonitorEngine : IDisposable
         _config = config;
         _monitor = new SystemMonitor(config) { TrackProcesses = _trackProcesses };
         _optimizer = new Optimizer(config);
+        _weeklyWasEnabled = config.WeeklyCleanup.Enabled;
     }
 
     public event Action<SystemSnapshot>? SampleReady;
@@ -185,6 +187,22 @@ public sealed class MonitorEngine : IDisposable
     private void CheckWeeklyCleanup()
     {
         var rule = _config.WeeklyCleanup;
+
+        // Religar a limpeza semanal recomeça a contagem: sem isso, uma última execução
+        // antiga (de antes de desligar) faria a limpeza rodar em minutos, ao contrário
+        // do que a tela de configurações promete ("7 dias após a ativação").
+        if (rule.Enabled && !_weeklyWasEnabled)
+        {
+            _weeklyWasEnabled = true;
+            rule.LastRunUtc = DateTime.UtcNow;
+            ConfigStore.Save(_config);
+        }
+        else if (!rule.Enabled)
+        {
+            _weeklyWasEnabled = false;
+            return;
+        }
+
         if (!rule.Enabled || _weeklyRunning) return;
 
         var now = DateTime.UtcNow;
