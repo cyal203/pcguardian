@@ -36,6 +36,8 @@ public partial class StartupWindow : Window
         var disabled = _rows.Count(r => !r.RowEnabled);
         var admin = _rows.Count(r => r.Entry.RequiresAdmin);
         var managed = _rows.Count(r => r.Entry.Managed);
+        var heavy = _rows.Count(r => r.RowEnabled && r.Impact.Level == StartupImpactLevel.Heavy);
+        var broken = _rows.Count(r => r.RowEnabled && r.Impact.Level == StartupImpactLevel.Broken);
 
         var parts = new List<string>
         {
@@ -43,6 +45,8 @@ public partial class StartupWindow : Window
             $"{disabled} desativado(s)"
         };
 
+        if (heavy > 0) parts.Add($"{heavy} pesado(s)");
+        if (broken > 0) parts.Add($"{broken} quebrado(s)");
         if (managed > 0) parts.Add($"{managed} gerenciado(s) pelo Guardião");
         if (admin > 0) parts.Add($"{admin} de todos os usuários");
         if (_rows.Count == 0) parts = new List<string> { "Nenhum programa de inicialização encontrado." };
@@ -105,10 +109,20 @@ public sealed class StartupRow
     private static readonly Brush DisabledBrush = Freeze(0x94, 0xA3, 0xB8);
     private static readonly Brush AdminBrush = Freeze(0xFB, 0x92, 0x3C);
     private static readonly Brush ManagedBrush = Freeze(0x38, 0xBD, 0xF8);
+    private static readonly Brush HeavyBrush = Freeze(0xFB, 0x92, 0x3C);
+    private static readonly Brush BrokenBrush = Freeze(0xF8, 0x71, 0x71);
+    private static readonly Brush KeepBrush = Freeze(0x38, 0xBD, 0xF8);
+    private static readonly Brush UpdaterBrush = Freeze(0xA7, 0x8B, 0xFA);
+    private static readonly Brush NormalBrush = Freeze(0x4A, 0xDE, 0x80);
 
-    public StartupRow(StartupEntry entry) => Entry = entry;
+    public StartupRow(StartupEntry entry)
+    {
+        Entry = entry;
+        Impact = StartupAnalyzer.Analyze(entry);
+    }
 
     public StartupEntry Entry { get; }
+    public StartupImpact Impact { get; }
 
     public bool RowEnabled => Entry.Enabled;
 
@@ -146,6 +160,29 @@ public sealed class StartupRow
                 : "Volta a abrir junto com o Windows";
 
     public double RowOpacity => Entry.Enabled ? 1.0 : 0.6;
+
+    // ---- análise de impacto (somente leitura) ----
+
+    public Visibility ImpactVisibility => RowEnabled ? Visibility.Visible : Visibility.Collapsed;
+    public string ImpactText => Impact.Badge;
+
+    public Brush ImpactBrush => Impact.Level switch
+    {
+        StartupImpactLevel.Heavy => HeavyBrush,
+        StartupImpactLevel.Broken => BrokenBrush,
+        StartupImpactLevel.Keep => KeepBrush,
+        StartupImpactLevel.Updater => UpdaterBrush,
+        StartupImpactLevel.Managed => ManagedBrush,
+        _ => NormalBrush
+    };
+
+    public string TargetText => RowEnabled ? Impact.TargetText : "";
+    public Visibility TargetVisibility =>
+        string.IsNullOrWhiteSpace(TargetText) ? Visibility.Collapsed : Visibility.Visible;
+
+    public string ReasonText => RowEnabled ? Impact.Reason : "";
+    public Visibility ReasonVisibility =>
+        string.IsNullOrWhiteSpace(ReasonText) ? Visibility.Collapsed : Visibility.Visible;
 
     private static Brush Freeze(byte r, byte g, byte b)
     {

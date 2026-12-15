@@ -396,6 +396,117 @@ internal static class NativeMethods
         }
     }
 
+    // ---------- Plano de energia ----------
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerGetActiveScheme(IntPtr userRootPowerKey, out IntPtr activePolicyGuid);
+
+    [DllImport("powrprof.dll")]
+    private static extern uint PowerReadFriendlyName(
+        IntPtr rootPowerKey, ref Guid schemeGuid, IntPtr subGroupOfPowerSettingsGuid,
+        IntPtr powerSettingGuid, IntPtr buffer, ref uint bufferSize);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr hMem);
+
+    /// <summary>Lê o plano de energia ativo (somente leitura).</summary>
+    public static bool TryGetActivePowerPlan(out Guid scheme, out string name)
+    {
+        scheme = Guid.Empty;
+        name = "";
+
+        var ptr = IntPtr.Zero;
+        try
+        {
+            if (PowerGetActiveScheme(IntPtr.Zero, out ptr) != 0 || ptr == IntPtr.Zero) return false;
+
+            scheme = Marshal.PtrToStructure<Guid>(ptr);
+
+            uint size = 0;
+            PowerReadFriendlyName(IntPtr.Zero, ref scheme, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, ref size);
+            if (size == 0) return scheme != Guid.Empty;
+
+            var buffer = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                if (PowerReadFriendlyName(IntPtr.Zero, ref scheme, IntPtr.Zero, IntPtr.Zero, buffer, ref size) == 0)
+                    name = Marshal.PtrToStringUni(buffer) ?? "";
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (ptr != IntPtr.Zero) LocalFree(ptr);
+        }
+    }
+
+    // ---------- Tipo do disco do sistema (SSD x HDD) ----------
+
+    private const uint IoctlStorageQueryProperty = 0x002D1400;
+    private const int StorageDeviceSeekPenaltyProperty = 7;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFileW(
+        string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(
+        IntPtr device, uint ioctl, IntPtr inBuffer, int inSize,
+        IntPtr outBuffer, int outSize, out int returned, IntPtr overlapped);
+
+    /// <summary>
+    /// Consulta se o disco do sistema tem penalidade de busca (HDD). Somente leitura;
+    /// devolve falso quando o driver/controladora não informa.
+    /// </summary>
+    public static bool TryGetSystemDriveSeekPenalty(out bool incursSeekPenalty)
+    {
+        incursSeekPenalty = false;
+
+        try
+        {
+            var root = Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
+            var devicePath = @"\\.\" + root.TrimEnd('\\');
+
+            var handle = CreateFileW(devicePath, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+            if (handle == IntPtr.Zero || handle == new IntPtr(-1)) return false;
+
+            var inBuffer = Marshal.AllocHGlobal(12);
+            var outBuffer = Marshal.AllocHGlobal(16);
+            try
+            {
+                for (var i = 0; i < 12; i++) Marshal.WriteByte(inBuffer, i, 0);
+                Marshal.WriteInt32(inBuffer, 0, StorageDeviceSeekPenaltyProperty);
+                Marshal.WriteInt32(inBuffer, 4, 0); // PropertyStandardQuery
+
+                if (!DeviceIoControl(handle, IoctlStorageQueryProperty, inBuffer, 12,
+                        outBuffer, 16, out var returned, IntPtr.Zero) || returned < 9)
+                    return false;
+
+                incursSeekPenalty = Marshal.ReadByte(outBuffer, 8) != 0;
+                return true;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(inBuffer);
+                Marshal.FreeHGlobal(outBuffer);
+                CloseHandle(handle);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     // ---------- Título escuro / janela em primeiro plano ----------
 
     [DllImport("dwmapi.dll")]

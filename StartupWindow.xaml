@@ -30,7 +30,7 @@
                        RenderOptions.BitmapScalingMode="HighQuality" />
                 <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Inicialização do Windows" FontSize="18" FontWeight="SemiBold" />
-                    <TextBlock Text="O que abre junto com o sistema — e quanto disso você realmente usa"
+                    <TextBlock Text="O que abre junto com o sistema — e quanto cada item pode pesar no logon"
                                Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,0" />
                 </StackPanel>
             </StackPanel>
@@ -43,9 +43,12 @@
         <Border Grid.Row="1" Background="#0E1A2B" BorderBrush="#1E3A5F" BorderThickness="1"
                 CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
             <TextBlock FontSize="11.5" Foreground="#BFDBFE" TextWrapping="Wrap" LineHeight="17">
-                Desativar não apaga nada: a entrada do registro vai para um backup do Guardião e os
-                atalhos da pasta Inicializar ganham o sufixo <Run FontWeight="SemiBold">.disabled</Run>.
-                Você pode reativar quando quiser. Entradas de “todos os usuários” exigem administrador.
+                A análise é somente leitura: mostra o destino do arquivo, a assinatura e um veredito
+                (<Run FontWeight="SemiBold">Pesado</Run>, <Run FontWeight="SemiBold">Atualizador</Run>,
+                <Run FontWeight="SemiBold">Manter ativo</Run>, <Run FontWeight="SemiBold">Quebrado</Run> ou
+                <Run FontWeight="SemiBold">Normal</Run>). Desativar não apaga nada: a entrada do registro vai para
+                um backup do Guardião e os atalhos da pasta Inicializar ganham o sufixo
+                <Run FontWeight="SemiBold">.disabled</Run>. Entradas de “todos os usuários” exigem administrador.
             </TextBlock>
         </Border>
 
@@ -84,10 +87,24 @@
                                                 <TextBlock Text="{Binding StatusText}" FontSize="9.5"
                                                            Foreground="{Binding StatusBrush}" />
                                             </Border>
+                                            <Border Background="#16203A" CornerRadius="5" Padding="6,1"
+                                                    Margin="6,0,0,0" VerticalAlignment="Center"
+                                                    Visibility="{Binding ImpactVisibility}">
+                                                <TextBlock Text="{Binding ImpactText}" FontSize="9.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{Binding ImpactBrush}" />
+                                            </Border>
                                         </StackPanel>
                                         <TextBlock Text="{Binding CommandText}" ToolTip="{Binding CommandText}"
                                                    Foreground="{StaticResource Faint}" FontSize="10.5"
                                                    Margin="0,3,0,0" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding TargetText}" Visibility="{Binding TargetVisibility}"
+                                                   ToolTip="{Binding TargetText}"
+                                                   Foreground="{StaticResource Faint}" FontSize="10"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ReasonText}" Visibility="{Binding ReasonVisibility}"
+                                                   Foreground="#CBD5E1" FontSize="10.5"
+                                                   Margin="0,3,0,0" TextWrapping="Wrap" />
                                         <TextBlock Text="{Binding SourceText}" Foreground="{StaticResource Faint}"
                                                    FontSize="10" Margin="0,2,0,0" />
                                     </StackPanel>

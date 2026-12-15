@@ -86,6 +86,9 @@
                 <Button Style="{StaticResource Ghost}" Content="Limpeza profunda…"
                         Click="DeepClean_Click" Margin="8,0,0,0"
                         ToolTip="Remove temporários, caches de navegadores e restos de atualização" />
+                <Button Style="{StaticResource Ghost}" Content="Verificar lentidão"
+                        Click="Diagnostics_Click" Margin="8,0,0,0"
+                        ToolTip="Analisa inicialização, processos, memória, disco, energia e limpeza — sem alterar nada" />
                 <Button x:Name="PauseBtn" Style="{StaticResource Ghost}" Content="Pausar automação"
                         Click="ToggleAutomation_Click" Margin="8,0,0,0" />
                 <Button Style="{StaticResource Ghost}" Content="Configurações"

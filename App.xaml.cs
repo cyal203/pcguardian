@@ -69,8 +69,9 @@ public partial class App : Application
         var updated = e.Args.Any(a => a.Equals("--updated", StringComparison.OrdinalIgnoreCase));
         var restored = e.Args.Any(a => a.Equals("--restored", StringComparison.OrdinalIgnoreCase));
         var versions = e.Args.Any(a => a.Equals("--versions", StringComparison.OrdinalIgnoreCase));
+        var diagnose = e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase));
         var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) ||
-                        cleanup || startup || largeFiles || dns || notes || versions;
+                        cleanup || startup || largeFiles || dns || notes || versions || diagnose;
         var startHidden = !forceShow &&
                           (e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
                            || config.StartMinimized);
@@ -107,6 +108,9 @@ public partial class App : Application
 
         if (versions)
             Dispatcher.BeginInvoke(window.OpenVersions);
+
+        if (diagnose)
+            Dispatcher.BeginInvoke(window.OpenDiagnostics);
 
         if (restored)
             Dispatcher.BeginInvoke(window.ShowRestoredNotice);

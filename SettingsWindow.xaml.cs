@@ -10,14 +10,17 @@ public partial class SettingsWindow : Window
 {
     private readonly AppConfig _config;
     private readonly Func<Task<string>>? _checkUpdates;
+    private readonly MonitorEngine? _engine;
 
-    public SettingsWindow(AppConfig config, Func<Task<string>>? checkUpdates = null)
+    public SettingsWindow(AppConfig config, Func<Task<string>>? checkUpdates = null, MonitorEngine? engine = null)
     {
         InitializeComponent();
         _config = config;
         _checkUpdates = checkUpdates;
+        _engine = engine;
 
         if (_checkUpdates is null) CheckUpdatesBtn.Visibility = Visibility.Collapsed;
+        if (_engine is null) DiagnosticsRow.Visibility = Visibility.Collapsed;
 
         if (App.AppIcon is not null) Icon = App.AppIcon;
 
@@ -129,6 +132,9 @@ public partial class SettingsWindow : Window
             CheckUpdatesBtn.IsEnabled = true;
         }
     }
+
+    private void OpenDiagnostics_Click(object sender, RoutedEventArgs e) =>
+        new DiagnosticsWindow(_config, _engine) { Owner = this }.ShowDialog();
 
     private void OpenStartup_Click(object sender, RoutedEventArgs e) =>
         new StartupWindow { Owner = this }.ShowDialog();

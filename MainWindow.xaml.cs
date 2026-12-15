@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private bool _trayHintShown;
     private bool _deepCleanOpen;
     private bool _startupOpen;
+    private bool _diagnosticsOpen;
     private bool _largeFilesOpen;
     private bool _notesOpen;
     private bool _versionsOpen;
@@ -67,7 +68,7 @@ public partial class MainWindow : Window
         LogList.ItemsSource = _log;
 
         _tray = new TrayIcon(ShowFromTray, () => _engine.OptimizeNow(), OpenDeepClean,
-            OpenStartup, OpenLargeFiles, FlushDns,
+            OpenStartup, OpenDiagnostics, OpenLargeFiles, FlushDns,
             ToggleWidget, ToggleAutomation, OpenSettings, ExitApp, () => OpenNotes(),
             OpenVersions);
         Icon = _tray.WindowIcon;
@@ -290,6 +291,39 @@ public partial class MainWindow : Window
             _startupOpen = false;
         }
     }
+
+    /// <summary>Abre a verificação de lentidão (inicialização, carga, disco, energia e limpeza).</summary>
+    public void OpenDiagnostics()
+    {
+        if (Dispatcher.HasShutdownStarted || _diagnosticsOpen) return;
+
+        _diagnosticsOpen = true;
+
+        try
+        {
+            var dialog = new DiagnosticsWindow(_config, _engine);
+
+            if (IsVisible)
+            {
+                dialog.Owner = this;
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            }
+            else
+            {
+                dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+
+            dialog.ShowDialog();
+
+            if (dialog.OpenPanelRequested) ShowFromTray();
+        }
+        finally
+        {
+            _diagnosticsOpen = false;
+        }
+    }
+
+    private void Diagnostics_Click(object sender, RoutedEventArgs e) => OpenDiagnostics();
 
     /// <summary>Abre a análise de arquivos grandes.</summary>
     public void OpenLargeFiles()
@@ -624,7 +658,7 @@ public partial class MainWindow : Window
 
     private void OpenSettings()
     {
-        var dialog = new SettingsWindow(_config, () => CheckUpdatesAsync(manual: true)) { Owner = this };
+        var dialog = new SettingsWindow(_config, () => CheckUpdatesAsync(manual: true), _engine) { Owner = this };
         if (dialog.ShowDialog() != true) return;
 
         ConfigStore.Save(_config);

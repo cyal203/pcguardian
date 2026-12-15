@@ -58,6 +58,22 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Section}" Text="FERRAMENTAS" />
 
+                        <Grid x:Name="DiagnosticsRow" Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Verificação de lentidão" FontSize="12.5" />
+                                <TextBlock Text="Analisa inicialização, processos, memória, disco, energia e limpeza — nada é alterado"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Verificar…"
+                                    FontSize="11.5" Padding="10,6" Click="OpenDiagnostics_Click"
+                                    VerticalAlignment="Center" />
+                        </Grid>
+
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -65,7 +81,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="Inicialização do Windows" FontSize="12.5" />
-                                <TextBlock Text="Veja o que abre junto com o sistema e desative o que não usa"
+                                <TextBlock Text="Veja o que abre junto com o sistema, o impacto de cada item e desative o que não usa"
                                            Foreground="{StaticResource Faint}" FontSize="10.5"
                                            TextWrapping="Wrap" />
                             </StackPanel>

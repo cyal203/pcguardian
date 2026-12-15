@@ -32,8 +32,13 @@ Também disponível:
   cache de Internet, cache da Microsoft Store, caches de **Discord/Slack/Teams**, cache do Windows
   Update, despejos de memória, logs de manutenção, cache DNS, lixeira e caches de **Opera, Edge,
   Chrome, Firefox, Brave e Vivaldi**.
-- **Gerenciador de inicialização**: mostra tudo o que abre com o Windows e permite **desativar e
-  reativar** programas sem apagar nada (registro com backup + atalhos com sufixo `.disabled`).
+- **Verificação de lentidão** (somente leitura): analisa os itens de inicialização (destino, assinatura
+  e impacto), CPU/RAM e processos no momento, espaço e tipo do disco (SSD ou HDD), plano de energia,
+  reinício pendente e temporários/caches — com veredito e atalhos para resolver.
+- **Gerenciador de inicialização**: mostra tudo o que abre com o Windows, com análise de impacto
+  (**Pesado**, **Atualizador**, **Manter ativo**, **Quebrado** ou **Normal**), destino e assinatura, e
+  permite **desativar e reativar** programas sem apagar nada (registro com backup + atalhos com sufixo
+  `.disabled`).
 - **Arquivos grandes**: analisa o perfil do usuário ou qualquer pasta e lista os maiores arquivos,
   com opção de abrir a pasta ou enviar para a lixeira.
 - **Cache DNS** com um clique e **modo eficiência do Windows (EcoQoS)** aplicado aos processos
@@ -51,7 +56,8 @@ Também disponível:
   nas configurações ou com `--notes`), com o que mudou e por quê.
 - Ícone próprio (`.ico` de 16 a 256 px) na janela, barra de tarefas e bandeja.
 - Ícone na bandeja com menu: abrir painel, otimizar agora, limpeza profunda, inicialização do
-  Windows, arquivos grandes, limpar cache DNS, novidades da versão, pausar, configurações e sair.
+  Windows, verificar lentidão, arquivos grandes, limpar cache DNS, novidades da versão, pausar,
+  configurações e sair.
 - Início automático com o Windows, direto na bandeja (ativado por padrão).
 - Reabrir o programa (atalho do Menu Iniciar) traz o painel de volta, mesmo se ele estiver oculto.
 - Histórico em tela e em arquivo.
@@ -204,6 +210,7 @@ O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
 | `--tray` | Inicia oculto na bandeja |
 | `--cleanup` | Abre a limpeza profunda |
 | `--startup` | Abre o gerenciador de inicialização |
+| `--diagnose` | Abre a verificação de lentidão (somente leitura) |
 | `--largefiles` | Abre a análise de arquivos grandes |
 | `--dns` | Limpa o cache DNS e mostra o resultado |
 | `--notes` | Abre as notas da versão instalada |
@@ -318,6 +325,23 @@ A limpeza profunda também pode rodar **sozinha, uma vez por semana** (ativada p
   opção), para não apagar nada no meio do trabalho. O painel de configurações mostra
   **última / próxima** execução e o resumo do que foi feito.
 
+### Verificação de lentidão
+
+O botão **Verificar lentidão** (no cabeçalho do painel, em **Configurações → Ferramentas**, na bandeja
+ou com `--diagnose`) lê o estado atual do computador e aponta o que pode estar pesando:
+
+- **Inicialização** — itens ativos, quantos são pesados, atualizadores ou estão quebrados;
+- **CPU e memória** — uso no momento e os processos que mais consomem (duas amostras em ~1 s);
+- **Disco** — espaço livre na unidade do sistema e se é **SSD ou HDD** (consulta de penalidade de busca);
+- **Energia** — plano de energia ativo; o modo **Economia de energia** limita o processador;
+- **Sistema** — reinício pendente para concluir atualizações e tempo desde a última inicialização;
+- **Limpeza** — tamanho de temporários, caches de navegadores, Windows Update e lixeira.
+
+A verificação é **somente leitura**: nada é alterado, desativado ou apagado. Cada ponto vem com
+gravidade (**Crítico**, **Atenção**, **Info** ou **OK**) e, quando faz sentido, um botão que abre a tela
+correspondente (inicialização, limpeza profunda ou painel). Ela não avalia drivers, temperatura nem
+saúde SMART do disco, e picos passageiros de CPU podem não aparecer.
+
 ### Inicialização do Windows
 
 Em **Configurações → Ferramentas** (ou no menu da bandeja), o app lista tudo o que abre junto com o
@@ -325,7 +349,11 @@ Windows:
 
 - valores de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` e das chaves equivalentes de
   `HKLM` (32 e 64 bits);
-- atalhos das pastas **Inicializar** do usuário e de todos os usuários.
+- atalhos das pastas **Inicializar** do usuário e de todos os usuários;
+- para cada item ativo, uma análise somente leitura mostra o destino (inclusive resolvendo atalhos
+  `.lnk`), a assinatura digital e um veredito: **Pesado** (programas conhecidos por consumir CPU, RAM
+  ou disco no logon), **Atualizador**, **Manter ativo** (driver, segurança, áudio ou componente do
+  Windows — não desative), **Quebrado** (arquivo de destino não existe mais) ou **Normal**.
 
 Desativar **não apaga nada**:
 
@@ -335,7 +363,8 @@ Desativar **não apaga nada**:
 
 Entradas de **todos os usuários** e o próprio Guardião aparecem com um selo e não podem ser
 alterados sem administrador (o Guardião é controlado em **Iniciar com o Windows**). Drivers,
-antivírus e serviços de áudio ficam fora da lista porque não usam esses mecanismos.
+antivírus e serviços de áudio em geral não usam esses mecanismos; quando aparecem na lista (por
+exemplo, o ícone do áudio ou do antivírus), recebem o veredito **Manter ativo**.
 
 ### Arquivos grandes
 
@@ -431,13 +460,15 @@ limitada a faixas seguras mesmo se editada à mão.
 Core/
   AppConfig.cs        regras e limites (JSON)
   ConfigStore.cs      persistência + início com o Windows
-  NativeMethods.cs    P/Invoke (memória, CPU, working set, standby, EcoQoS, lixeira, DNS, tema escuro)
+  NativeMethods.cs    P/Invoke (memória, CPU, working set, standby, EcoQoS, lixeira, DNS, energia, disco, tema escuro)
   SystemMonitor.cs    coleta de CPU/RAM/disco/processos (ranking pausado com o painel oculto)
   Optimizer.cs        rotinas de otimização e proteções
   FileCleaner.cs      varredura/remoção segura de arquivos (idade, links, arquivos em uso)
   CleanupTarget.cs    catálogo de categorias da limpeza profunda
   DeepCleaner.cs      medição e execução da limpeza por categoria
   StartupManager.cs   leitura e ativação/desativação de programas de inicialização
+  StartupAnalyzer.cs  análise dos itens de inicialização (destino, assinatura, impacto)
+  SlownessScanner.cs  verificação de lentidão (somente leitura)
   LargeFileScanner.cs análise de disco (maiores arquivos)
   MonitorEngine.cs    laço de monitoramento, histerese, cooldown e eventos
   UpdateService.cs    verificação/instalação de atualizações + notas da release
@@ -456,7 +487,8 @@ MainWindow.xaml(.cs)  painel principal
 WidgetWindow.xaml(.cs) widget flutuante com os medidores
 SettingsWindow.xaml   configurações + ferramentas
 DeepCleanWindow.xaml  tela de limpeza profunda
-StartupWindow.xaml    gerenciador de inicialização
+StartupWindow.xaml    gerenciador de inicialização com análise de impacto
+DiagnosticsWindow.xaml verificação de lentidão
 LargeFilesWindow.xaml análise de arquivos grandes
 NotesWindow.xaml      notas da versão (o que mudou)
 VersionsWindow.xaml   versões guardadas, restauração e fixação
