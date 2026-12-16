@@ -654,6 +654,63 @@ public partial class MainWindow : Window
         RenderStatus();
     }
 
+    private void ToolsMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.ContextMenu is null) return;
+        btn.ContextMenu.PlacementTarget = btn;
+        btn.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        btn.ContextMenu.IsOpen = true;
+    }
+
+    private void Startup_Click(object sender, RoutedEventArgs e) => OpenStartup();
+    private void LargeFiles_Click(object sender, RoutedEventArgs e) => OpenLargeFiles();
+    private void FlushDnsMenu_Click(object sender, RoutedEventArgs e) => FlushDns();
+
+    private async void Boost_Click(object sender, RoutedEventArgs e)
+    {
+        AddLog("Boost solicitado (RAM + prioridade/eficiência de CPU)…", MutedBrush);
+        try
+        {
+            await Task.WhenAll(_engine.OptimizeRamNow(), _engine.OptimizeCpuNow());
+            AddLog("Boost concluído (RAM/CPU).", OkBrush);
+        }
+        catch (Exception ex)
+        {
+            AddLog("Boost falhou: " + ex.Message, FailBrush);
+        }
+    }
+    private async void RenewIp_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(this,
+            "Isso vai liberar e renovar o endereço IP e limpar o cache DNS.\n" +
+            "A conexão pode cair por alguns segundos. Continuar?",
+            "Renovar IP", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        AddLog("Renovando conexão de rede (IP/DNS)…", MutedBrush);
+        var result = await Task.Run(() => NetworkTools.RenewIp());
+        AddLog(result.Headline + " — " + result.Details, result.Success ? OkBrush : FailBrush);
+        if (_config.NotifyOnAction && _tray is not null)
+            _tray.ShowBalloon("Guardião · Rede", result.Headline + "\n" + result.Details,
+                result.Success ? System.Windows.Forms.ToolTipIcon.Info : System.Windows.Forms.ToolTipIcon.Warning);
+    }
+
+    private async void ResetNetwork_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(this,
+            "Redefinir a pilha de rede (Winsock/TCP-IP) pode resolver falhas de conexão, " +
+            "mas remove personalizações de rede e EXIGE REINICIAR o computador.\n\n" +
+            "O Windows pode pedir permissão de administrador. Continuar?",
+            "Redefinir rede (avançado)", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        AddLog("Redefinindo pilha de rede (Winsock/TCP-IP)…", MutedBrush);
+        var result = await Task.Run(() => NetworkTools.ResetStack());
+        AddLog(result.Headline + " — " + result.Details, result.Success ? OkBrush : FailBrush);
+        MessageBox.Show(this, result.Headline + "\n\n" + result.Details + (result.Success ? "\n\nReinicie o computador para concluir." : ""),
+            "Redefinir rede", MessageBoxButton.OK,
+            result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => OpenSettings();
 
     private void OpenSettings()
@@ -736,17 +793,13 @@ public partial class MainWindow : Window
 
     private void LowerSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (ProcList.SelectedItem is not ProcRow row)
-        {
-            AddLog("Selecione um processo na lista.", MutedBrush);
-            return;
-        }
+        if (ProcList.SelectedItem is not ProcRow row) return;
 
         try
         {
             using var process = Process.GetProcessById(row.Pid);
             process.PriorityClass = ProcessPriorityClass.BelowNormal;
-            AddLog($"{row.Name} (PID {row.Pid}) agora está em prioridade abaixo do normal.", CpuBrush);
+            AddLog($"Prioridade reduzida manualmente: {row.Name} ({row.Pid}).", CpuBrush);
         }
         catch (Exception ex)
         {
@@ -754,32 +807,85 @@ public partial class MainWindow : Window
         }
     }
 
+    private readonly HashSet<int> _frozenPids = new();
+
+    private void FreezeSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProcList.SelectedItem is not ProcRow row) return;
+
+        try
+        {
+            if (_frozenPids.Contains(row.Pid))
+            {
+                if (NativeMethods.TryResumeProcess(row.Pid))
+                {
+                    _frozenPids.Remove(row.Pid);
+                    AddLog($"Processo descongelado: {row.Name} ({row.Pid}).", OkBrush);
+                    FreezeBtn.Content = "Congelar";
+                }
+                else
+                {
+                    AddLog($"Não foi possível descongelar {row.Name} ({row.Pid}).", FailBrush);
+                }
+            }
+            else
+            {
+                if (row.Pid == Environment.ProcessId)
+                {
+                    AddLog("Não é seguro congelar o próprio Guardião.", FailBrush);
+                    return;
+                }
+
+                if (NativeMethods.TrySuspendProcess(row.Pid))
+                {
+                    _frozenPids.Add(row.Pid);
+                    AddLog($"Processo congelado (pausado): {row.Name} ({row.Pid}). Use \"Congelar\" novamente para retomar.", MutedBrush);
+                    FreezeBtn.Content = "Descongelar";
+                }
+                else
+                {
+                    AddLog($"Não foi possível congelar {row.Name} ({row.Pid}).", FailBrush);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Falha ao congelar/descongelar {row.Name}: {ex.Message}", FailBrush);
+        }
+    }
+
+    private void ProcList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (ProcList.SelectedItem is ProcRow row && _frozenPids.Contains(row.Pid))
+            FreezeBtn.Content = "Descongelar";
+        else
+            FreezeBtn.Content = "Congelar";
+    }
+
     private void KillSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (ProcList.SelectedItem is not ProcRow row)
-        {
-            AddLog("Selecione um processo na lista.", MutedBrush);
-            return;
-        }
+        if (ProcList.SelectedItem is not ProcRow row) return;
 
-        var answer = MessageBox.Show(
-            $"Encerrar \"{row.Name}\" (PID {row.Pid})?\n\nDados não salvos nesse programa serão perdidos.",
-            "Encerrar processo", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        var answer = MessageBox.Show(this,
+            $"Encerrar \"{row.Name}\" (PID {row.Pid})?\n\n" +
+            "Isso fecha o programa de forma imediata e pode causar perda de dados não salvos.",
+            "Encerrar processo", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No);
 
         if (answer != MessageBoxResult.Yes) return;
 
         try
         {
             using var process = Process.GetProcessById(row.Pid);
-            process.Kill(entireProcessTree: true);
-            AddLog($"{row.Name} (PID {row.Pid}) encerrado.", CpuBrush);
+            process.Kill(entireProcessTree: false);
+            _frozenPids.Remove(row.Pid);
+            AddLog($"Processo encerrado manualmente: {row.Name} ({row.Pid}).", FailBrush);
         }
         catch (Exception ex)
         {
             AddLog($"Não foi possível encerrar {row.Name}: {ex.Message}", FailBrush);
         }
     }
-
     private void OpenLogFolder_Click(object sender, RoutedEventArgs e)
     {
         try

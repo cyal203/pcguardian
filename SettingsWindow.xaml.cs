@@ -71,6 +71,7 @@ public partial class SettingsWindow : Window
         WidgetEnabled.IsChecked = c.Widget.Enabled;
         WidgetTop.IsChecked = c.Widget.AlwaysOnTop;
         WidgetCollapsed.IsChecked = c.Widget.Collapsed;
+        WidgetAutoDock.IsChecked = c.Widget.AutoDock;
         WidgetOpacity.Value = Math.Clamp(c.Widget.Opacity, 0.2, 1.0) * 100;
         WidgetOpacityText.Text = $"{WidgetOpacity.Value:0}%";
 
@@ -184,6 +185,19 @@ public partial class SettingsWindow : Window
         WeeklyInfo.Text = text;
     }
 
+    private void Nav_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (NavList?.SelectedItem is not System.Windows.Controls.ListBoxItem item) return;
+        var tag = item.Tag as string;
+        if (string.IsNullOrWhiteSpace(tag)) return;
+
+        foreach (var name in new[] { "SecGeral", "SecFerramentas", "SecWidget", "SecUpdates", "SecRam", "SecCpu", "SecDisk", "SecWeekly" })
+        {
+            if (FindName(name) is UIElement el)
+                el.Visibility = name == tag ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     private void Defaults_Click(object sender, RoutedEventArgs e) => LoadFrom(new AppConfig());
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
@@ -269,6 +283,7 @@ public partial class SettingsWindow : Window
         _config.Widget.Enabled = WidgetEnabled.IsChecked == true;
         _config.Widget.AlwaysOnTop = WidgetTop.IsChecked == true;
         _config.Widget.Collapsed = WidgetCollapsed.IsChecked == true;
+        _config.Widget.AutoDock = WidgetAutoDock.IsChecked == true;
         _config.Widget.Opacity = Math.Clamp(WidgetOpacity.Value / 100.0, 0.2, 1.0);
 
         _config.Updates.Enabled = UpdateEnabled.IsChecked == true;

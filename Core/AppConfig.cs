@@ -127,6 +127,9 @@ public sealed class WidgetRule
     /// </summary>
     public bool Collapsed { get; set; } = true;
 
+    /// <summary>Quando expandido, recolhe automaticamente no canto mais próximo ao tirar o mouse.</summary>
+    public bool AutoDock { get; set; } = true;
+
     /// <summary>Posição no modo expandido. Nulo = canto inferior direito.</summary>
     public double? Left { get; set; }
     public double? Top { get; set; }

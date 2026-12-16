@@ -26,8 +26,10 @@ Também disponível:
 - Medidores circulares com marca do limite, gráfico dos últimos 90 segundos e ranking de processos
   por RAM/CPU. O ranking **pausa enquanto o painel está na bandeja** (ninguém o vê): CPU, RAM e
   disco continuam sendo medidos a cada amostra, e a lista volta a atualizar assim que o painel abre.
-- **Otimizar agora** (executa as três rotinas na hora), pausar a automação e encerrar/rebaixar a
-  prioridade de um processo manualmente.
+- **Otimizar agora** (RAM+CPU+disco), **Boost (RAM+CPU)** rápido, pausar a automação e, na lista de
+  processos, reduzir prioridade, **congelar/descongelar** ou encerrar um processo manualmente.
+- **Ferramentas rápidas** (menu no painel): limpeza profunda, verificação de lentidão, inicialização,
+  arquivos grandes, cache DNS, renovar IP e redefinir rede (avançado).
 - **Limpeza profunda** sob demanda: temporários, relatórios de erro, caches de shaders, miniaturas,
   cache de Internet, cache da Microsoft Store, caches de **Discord/Slack/Teams**, cache do Windows
   Update, despejos de memória, logs de manutenção, cache DNS, lixeira e caches de **Opera, Edge,
@@ -47,7 +49,7 @@ Também disponível:
   PC estivesse desligado na hora marcada.
 - **Widget na área de trabalho**: recolhido num canto do monitor (só CPU, RAM e disco) ou expandido
   com os três medidores; arraste para onde quiser, com transparência ajustável e opção de ficar
-  sempre visível. Modo e posição ficam salvos.
+  sempre visível. Pode **recolher automaticamente** no canto ao tirar o mouse. Modo e posição ficam salvos.
 - **Atualização automática** pelo GitHub Releases: baixa o novo executável, confere o SHA-256 e
   reinicia sozinho.
 - **Backup e volta de versão**: antes de cada atualização o app guarda o executável atual; a tela

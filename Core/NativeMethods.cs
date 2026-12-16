@@ -95,6 +95,36 @@ internal static class NativeMethods
         }
     }
 
+    // ---------- Suspender/retomar processo (congelar) ----------
+
+    private const uint PROCESS_SUSPEND_RESUME = 0x0800;
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtSuspendProcess(IntPtr processHandle);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtResumeProcess(IntPtr processHandle);
+
+    public static bool TrySuspendProcess(int processId)
+    {
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SUSPEND_RESUME, false, processId);
+        if (handle == IntPtr.Zero) return false;
+
+        try { return NtSuspendProcess(handle) == 0; }
+        catch { return false; }
+        finally { CloseHandle(handle); }
+    }
+
+    public static bool TryResumeProcess(int processId)
+    {
+        var handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SUSPEND_RESUME, false, processId);
+        if (handle == IntPtr.Zero) return false;
+
+        try { return NtResumeProcess(handle) == 0; }
+        catch { return false; }
+        finally { CloseHandle(handle); }
+    }
+
     // ---------- Modo eficiência (EcoQoS) ----------
 
     private const uint PROCESS_SET_INFORMATION = 0x0200;

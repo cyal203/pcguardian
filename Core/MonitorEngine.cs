@@ -105,6 +105,27 @@ public sealed class MonitorEngine : IDisposable
         Start();
     }
 
+    public Task OptimizeRamNow() => Task.Run(() =>
+    {
+        lock (_stateLock)
+        {
+            if (!_running.Add("RAM")) return;
+        }
+
+        try { Execute("RAM", () => _optimizer.RamOptimize(true)); }
+        finally { lock (_stateLock) _running.Remove("RAM"); }
+    });
+
+    public Task OptimizeCpuNow() => Task.Run(() =>
+    {
+        lock (_stateLock)
+        {
+            if (!_running.Add("CPU")) return;
+        }
+
+        try { Execute("CPU", () => _optimizer.CpuOptimize(true)); }
+        finally { lock (_stateLock) _running.Remove("CPU"); }
+    });
     public void OptimizeNow()
     {
         if (!_manualGate.Wait(0)) return;

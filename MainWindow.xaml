@@ -80,17 +80,29 @@
                 <Button x:Name="OptimizeBtn" Style="{StaticResource Pill}" Content="Otimizar agora"
                         Click="OptimizeNow_Click"
                         ToolTip="Executa as rotinas de RAM, CPU e disco imediatamente, mesmo abaixo do limite" />
-                <Button Style="{StaticResource Ghost}" Content="Widget"
-                        Click="ToggleWidget_Click" Margin="8,0,0,0"
-                        ToolTip="Mostrar ou ocultar os medidores flutuantes na área de trabalho" />
-                <Button Style="{StaticResource Ghost}" Content="Limpeza profunda…"
-                        Click="DeepClean_Click" Margin="8,0,0,0"
-                        ToolTip="Remove temporários, caches de navegadores e restos de atualização" />
-                <Button Style="{StaticResource Ghost}" Content="Verificar lentidão"
-                        Click="Diagnostics_Click" Margin="8,0,0,0"
-                        ToolTip="Analisa inicialização, processos, memória, disco, energia e limpeza — sem alterar nada" />
                 <Button x:Name="PauseBtn" Style="{StaticResource Ghost}" Content="Pausar automação"
                         Click="ToggleAutomation_Click" Margin="8,0,0,0" />
+                <Button Style="{StaticResource Ghost}" Content="Boost (RAM+CPU)"
+                        Click="Boost_Click" Margin="8,0,0,0"
+                        ToolTip="Alívio rápido: libera RAM e reduz prioridade/modo eficiência de processos pesados (sem tocar no disco)" />
+                <Button x:Name="ToolsBtn" Style="{StaticResource Ghost}" Content="Ferramentas ▾"
+                        Click="ToolsMenu_Click" Margin="8,0,0,0"
+                        ToolTip="Limpeza, verificação, rede e outros utilitários">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Limpeza profunda..." Click="DeepClean_Click" />
+                            <MenuItem Header="Verificar lentidão..." Click="Diagnostics_Click" />
+                            <MenuItem Header="Inicialização do Windows..." Click="Startup_Click" />
+                            <MenuItem Header="Arquivos grandes..." Click="LargeFiles_Click" />
+                            <Separator />
+                            <MenuItem Header="Limpar cache DNS" Click="FlushDnsMenu_Click" />
+                            <MenuItem Header="Renovar IP (liberar/renovar)" Click="RenewIp_Click" />
+                            <MenuItem Header="Redefinir rede (avançado)..." Click="ResetNetwork_Click" />
+                            <Separator />
+                            <MenuItem Header="Mostrar/ocultar widget" Click="ToggleWidget_Click" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
                 <Button Style="{StaticResource Ghost}" Content="Configurações"
                         Click="OpenSettings_Click" Margin="8,0,0,0" />
             </StackPanel>
@@ -249,7 +261,8 @@
                     <ListBox Grid.Row="2" x:Name="ProcList" Background="Transparent" BorderThickness="0"
                              ItemContainerStyle="{StaticResource ProcItem}" Padding="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollBarVisibility="Visible">
+                             ScrollViewer.VerticalScrollBarVisibility="Visible"
+                             SelectionChanged="ProcList_SelectionChanged">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid>
@@ -274,6 +287,9 @@
                     <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="2,6,0,0">
                         <Button Style="{StaticResource Ghost}" Content="Reduzir prioridade"
                                 FontSize="11.5" Padding="10,6" Click="LowerSelected_Click" />
+                        <Button x:Name="FreezeBtn" Style="{StaticResource Ghost}" Content="Congelar"
+                                FontSize="11.5" Padding="10,6" Click="FreezeSelected_Click" Margin="6,0,0,0"
+                                ToolTip="Pausa o processo sem fechar (0% de CPU). Clique de novo para descongelar." />
                         <Button Style="{StaticResource Danger}" Content="Encerrar"
                                 FontSize="11.5" Padding="10,6" Click="KillSelected_Click" Margin="6,0,0,0" />
                     </StackPanel>

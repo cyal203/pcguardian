@@ -39,6 +39,7 @@ public partial class WidgetWindow : Window
     private bool _dragging;
 
     private DateTime _lastExpandUtc = DateTime.MinValue;
+    private DispatcherTimer? _dockTimer;
 
     private Point _dragStart;      // tela, em DIPs
     private Point _windowStart;
@@ -71,6 +72,8 @@ public partial class WidgetWindow : Window
         _engine.SampleReady += OnSample;
         Loaded += OnLoaded;
         Closed += OnClosed;
+        MouseEnter += (_, _) => CancelAutoDock();
+        MouseLeave += (_, _) => ScheduleAutoDock();
     }
 
     // ---------------------------------------------------------------- ciclo de vida
@@ -94,6 +97,12 @@ public partial class WidgetWindow : Window
     private void OnClosed(object? sender, EventArgs e)
     {
         _engine.SampleReady -= OnSample;
+        if (_dockTimer is not null)
+        {
+            _dockTimer.Stop();
+            _dockTimer.Tick -= DockTimer_Tick;
+            _dockTimer = null;
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -186,6 +195,8 @@ public partial class WidgetWindow : Window
         _modeBusy = true;
         try
         {
+            CancelAutoDock();
+
             // Guarda a posição do modo que está saindo antes de trocar o tamanho.
             if (IsLoaded) StoreCurrentPosition();
 
@@ -208,9 +219,39 @@ public partial class WidgetWindow : Window
         }
     }
 
+    private void ScheduleAutoDock()
+    {
+        if (!_config.Widget.AutoDock || _config.Widget.Collapsed || _dragging || _modeBusy) return;
+        if ((DateTime.UtcNow - _lastExpandUtc).TotalMilliseconds < 600) return;
+        if (IsMouseOver) return;
+
+        _dockTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        _dockTimer.Stop();
+        _dockTimer.Tick -= DockTimer_Tick;
+        _dockTimer.Tick += DockTimer_Tick;
+        _dockTimer.Start();
+    }
+
+    private void CancelAutoDock()
+    {
+        _dockTimer?.Stop();
+    }
+
+    private void DockTimer_Tick(object? sender, EventArgs e)
+    {
+        CancelAutoDock();
+        if (!_config.Widget.AutoDock || _config.Widget.Collapsed || _dragging || _modeBusy) return;
+        if (IsMouseOver) return;
+        SetCollapsed(true, persist: true);
+    }
+
     private void Collapse_Click(object sender, RoutedEventArgs e) => SetCollapsed(true, persist: true);
 
-    private void Expand_Click(object sender, RoutedEventArgs e) => SetCollapsed(false, persist: true);
+    private void Expand_Click(object sender, RoutedEventArgs e)
+    {
+        SetCollapsed(false, persist: true);
+        ScheduleAutoDock();
+    }
 
     // ---------------------------------------------------------------- transparência
 
@@ -327,7 +368,11 @@ public partial class WidgetWindow : Window
         }
 
         // Clique simples no modo recolhido expande o widget.
-        if (_config.Widget.Collapsed) SetCollapsed(false, persist: true);
+        if (_config.Widget.Collapsed)
+        {
+            SetCollapsed(false, persist: true);
+            ScheduleAutoDock();
+        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => _hideRequested();
