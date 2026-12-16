@@ -69,32 +69,94 @@ public static class SlownessScanner
     public static DiagnosticReport Scan(
         AppConfig config, IProgress<string>? progress = null, CancellationToken token = default)
     {
+        return ScanAsync(config, progress, token).GetAwaiter().GetResult();
+    }
+
+    public static async Task<DiagnosticReport> ScanAsync(
+        AppConfig config, IProgress<string>? progress = null, CancellationToken token = default)
+    {
         var findings = new List<DiagnosticFinding>();
 
-        progress?.Report("Lendo programas de inicialização…");
-        token.ThrowIfCancellationRequested();
-        CheckStartup(findings, progress, token);
-
-        progress?.Report("Medindo CPU, memória e processos…");
-        CheckLoad(findings, token);
-
-        progress?.Report("Verificando disco e espaço livre…");
-        CheckDisk(findings, token);
-
-        progress?.Report("Verificando plano de energia…");
-        CheckPower(findings, token);
-
-        progress?.Report("Procurando reinício pendente e tempo ligado…");
-        CheckSystem(findings, token);
-
-        progress?.Report("Medindo temporários, caches e lixeira…");
-        CheckCleanup(findings, config, progress, token);
+        RunStep(findings, "Inicialização", "Lendo programas de inicialização…", progress, token,
+            () => CheckStartup(findings, progress, token));
+        await RunStepAsync(findings, "CPU e memória", "Medindo CPU, memória e processos…", progress, token,
+            () => CheckLoadAsync(findings, token)).ConfigureAwait(false);
+        RunStep(findings, "Disco", "Verificando disco e espaço livre…", progress, token,
+            () => CheckDisk(findings, token));
+        RunStep(findings, "Energia", "Verificando plano de energia…", progress, token,
+            () => CheckPower(findings, token));
+        RunStep(findings, "Sistema", "Procurando reinício pendente e tempo ligado…", progress, token,
+            () => CheckSystem(findings, token));
+        RunStep(findings, "Limpeza", "Medindo temporários, caches e lixeira…", progress, token,
+            () => CheckCleanup(findings, config, progress, token));
 
         // Ordena por gravidade mantendo a ordem original dentro de cada grupo.
         var ordered = findings.OrderBy(f => (int)f.Severity).ToList();
 
         progress?.Report("Verificação concluída.");
         return new DiagnosticReport { ScannedAt = DateTime.Now, Findings = ordered };
+    }
+
+    private static void RunStep(
+        List<DiagnosticFinding> findings,
+        string category,
+        string status,
+        IProgress<string>? progress,
+        CancellationToken token,
+        Action action)
+    {
+        progress?.Report(status);
+        token.ThrowIfCancellationRequested();
+
+        try
+        {
+            action();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            findings.Add(new DiagnosticFinding
+            {
+                Severity = FindingSeverity.Info,
+                Category = category,
+                Title = $"Não foi possível verificar: {category.ToLowerInvariant()}",
+                Detail = ex.Message
+            });
+        }
+    }
+
+    private static async Task RunStepAsync(
+        List<DiagnosticFinding> findings,
+        string category,
+        string status,
+        IProgress<string>? progress,
+        CancellationToken token,
+        Func<Task> action)
+    {
+        progress?.Report(status);
+        token.ThrowIfCancellationRequested();
+
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            findings.Add(new DiagnosticFinding
+            {
+                Severity = FindingSeverity.Info,
+                Category = category,
+                Title = $"Não foi possível verificar: {category.ToLowerInvariant()}",
+                Detail = ex.Message
+            });
+        }
     }
 
     // ---------------------------------------------------------------- inicialização
@@ -219,76 +281,93 @@ public static class SlownessScanner
     private sealed record ProcessSnapshot(int Pid, string Name, TimeSpan CpuTime, double RamMb, DateTime At);
     private sealed record ProcessUse(int Pid, string Name, double RamMb, double CpuPercent);
 
-    private static void CheckLoad(List<DiagnosticFinding> findings, CancellationToken token)
+    private static async Task CheckLoadAsync(List<DiagnosticFinding> findings, CancellationToken token)
     {
-        NativeMethods.TryGetCpuTimes(out var idle1, out var kernel1, out var user1);
+        var cpuOk1 = NativeMethods.TryGetCpuTimes(out var idle1, out var kernel1, out var user1);
         var first = SnapshotProcesses();
 
-        Thread.Sleep(900);
+        await Task.Delay(900, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
 
-        NativeMethods.TryGetCpuTimes(out var idle2, out var kernel2, out var user2);
+        var cpuOk2 = NativeMethods.TryGetCpuTimes(out var idle2, out var kernel2, out var user2);
         var second = SnapshotProcesses();
 
-        var total = (kernel2 - kernel1) + (user2 - user1);
-        var idle = idle2 - idle1;
-        var cpu = total > 0 ? Math.Clamp((total - Math.Min(total, idle)) * 100.0 / total, 0, 100) : 0;
-
-        var now = DateTime.UtcNow;
-        var cores = Math.Max(1, Environment.ProcessorCount);
         var processes = new List<ProcessUse>();
-
-        foreach (var p in second)
+        if (cpuOk1 && cpuOk2)
         {
-            var cpuPercent = 0.0;
+            var total = (kernel2 - kernel1) + (user2 - user1);
+            var idle = idle2 - idle1;
+            var cpu = total > 0 ? Math.Clamp((total - Math.Min(total, idle)) * 100.0 / total, 0, 100) : 0;
 
-            if (first.FirstOrDefault(x => x.Pid == p.Pid) is { } before)
+            var now = DateTime.UtcNow;
+            var cores = Math.Max(1, Environment.ProcessorCount);
+
+            foreach (var p in second)
             {
-                var seconds = (now - before.At).TotalSeconds;
-                if (seconds > 0.05)
+                var cpuPercent = 0.0;
+
+                if (first.FirstOrDefault(x => x.Pid == p.Pid) is { } before)
                 {
-                    var used = (p.CpuTime - before.CpuTime).TotalSeconds;
-                    cpuPercent = Math.Clamp(used / seconds / cores * 100.0, 0, 100);
+                    var seconds = (now - before.At).TotalSeconds;
+                    if (seconds > 0.05)
+                    {
+                        var used = (p.CpuTime - before.CpuTime).TotalSeconds;
+                        cpuPercent = Math.Clamp(used / seconds / cores * 100.0, 0, 100);
+                    }
                 }
+
+                processes.Add(new ProcessUse(p.Pid, p.Name, p.RamMb, cpuPercent));
             }
 
-            processes.Add(new ProcessUse(p.Pid, p.Name, p.RamMb, cpuPercent));
-        }
+            // CPU
+            var topCpu = processes
+                .OrderByDescending(p => p.CpuPercent)
+                .ThenByDescending(p => p.RamMb)
+                .Take(3)
+                .Where(p => p.CpuPercent >= 0.5)
+                .ToList();
 
-        // CPU
-        var topCpu = processes
-            .OrderByDescending(p => p.CpuPercent)
-            .ThenByDescending(p => p.RamMb)
-            .Take(3)
-            .Where(p => p.CpuPercent >= 0.5)
-            .ToList();
+            var cpuDetail = topCpu.Count > 0
+                ? "Maior consumo agora: " + string.Join(", ", topCpu.Select(p => $"{p.Name} ({p.CpuPercent:0.#}%)")) + "."
+                : "Nenhum processo se destaca neste instante.";
 
-        var cpuDetail = topCpu.Count > 0
-            ? "Maior consumo agora: " + string.Join(", ", topCpu.Select(p => $"{p.Name} ({p.CpuPercent:0.#}%)")) + "."
-            : "Nenhum processo se destaca neste instante.";
-
-        if (cpu >= 85)
-        {
-            findings.Add(new DiagnosticFinding
+            if (cpu >= 85)
             {
-                Severity = FindingSeverity.Warning,
-                Category = "CPU",
-                Title = $"Processador quase no limite ({cpu:0}% em uso)",
-                Detail = cpuDetail,
-                Advice = "Veja no painel quem está consumindo. O Guardião pode rebaixar a prioridade e ativar o modo eficiência dos processos que passam do limite.",
-                ActionId = "panel",
-                ActionText = "Abrir painel"
-            });
+                findings.Add(new DiagnosticFinding
+                {
+                    Severity = FindingSeverity.Warning,
+                    Category = "CPU",
+                    Title = $"Processador quase no limite ({cpu:0}% em uso)",
+                    Detail = cpuDetail,
+                    Advice = "Veja no painel quem está consumindo. O Guardião pode rebaixar a prioridade e ativar o modo eficiência dos processos que passam do limite.",
+                    ActionId = "panel",
+                    ActionText = "Abrir painel"
+                });
+            }
+            else
+            {
+                findings.Add(new DiagnosticFinding
+                {
+                    Severity = FindingSeverity.Ok,
+                    Category = "CPU",
+                    Title = $"Processador tranquilo ({cpu:0}% em uso)",
+                    Detail = cpuDetail,
+                    Advice = "Picos passageiros podem não aparecer aqui; o painel acompanha em tempo real."
+                });
+            }
         }
         else
         {
+            foreach (var p in second)
+                processes.Add(new ProcessUse(p.Pid, p.Name, p.RamMb, 0));
+
             findings.Add(new DiagnosticFinding
             {
-                Severity = FindingSeverity.Ok,
+                Severity = FindingSeverity.Info,
                 Category = "CPU",
-                Title = $"Processador tranquilo ({cpu:0}% em uso)",
-                Detail = cpuDetail,
-                Advice = "Picos passageiros podem não aparecer aqui; o painel acompanha em tempo real."
+                Title = "Não foi possível medir o uso da CPU",
+                Detail = "O Windows não retornou os tempos de CPU nesta leitura.",
+                Advice = "Tente verificar novamente. O painel em tempo real pode continuar funcionando."
             });
         }
 
@@ -432,9 +511,15 @@ public static class SlownessScanner
                 });
             }
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // unidade indisponível: ignora
+            findings.Add(new DiagnosticFinding
+            {
+                Severity = FindingSeverity.Info,
+                Category = "Disco",
+                Title = "Não foi possível medir o espaço em disco",
+                Detail = ex.Message
+            });
         }
 
         token.ThrowIfCancellationRequested();

@@ -227,6 +227,30 @@ public static class StartupAnalyzer
 
     private static string? ResolveShortcut(string lnkPath)
     {
+        if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
+            return ResolveShortcutCore(lnkPath);
+
+        string? result = null;
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try { result = ResolveShortcutCore(lnkPath); }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.IsBackground = true;
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        if (!thread.Join(TimeSpan.FromSeconds(2)))
+            return null;
+
+        if (failure is not null)
+            return null;
+
+        return result;
+    }
+
+    private static string? ResolveShortcutCore(string lnkPath)
+    {
         object? shell = null;
 
         try
@@ -269,9 +293,9 @@ public static class StartupAnalyzer
             // O X509CertificateLoader não tem equivalente para o certificado embutido
             // em um executável assinado (Authenticode); aqui só lemos o nome do signatário.
 #pragma warning disable SYSLIB0057
-            var cert = X509Certificate2.CreateFromSignedFile(path);
+            using var cert = X509Certificate2.CreateFromSignedFile(path);
 #pragma warning restore SYSLIB0057
-            var subject = cert.Subject ?? "";
+            var subject = cert.Subject ?? string.Empty;
 
             foreach (var part in subject.Split(','))
             {

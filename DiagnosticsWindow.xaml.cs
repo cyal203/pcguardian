@@ -48,9 +48,10 @@ public partial class DiagnosticsWindow : Window
     {
         if (_busy) return;
 
-        CancelScan();
-        _cts = new CancellationTokenSource();
-        var token = _cts.Token;
+        try { _cts?.Cancel(); } catch { }
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        var token = cts.Token;
 
         _busy = true;
         SetBusy(true);
@@ -62,17 +63,17 @@ public partial class DiagnosticsWindow : Window
 
         var progress = new Progress<string>(message =>
         {
-            if (!token.IsCancellationRequested) StatusText.Text = message;
+            if (!token.IsCancellationRequested && !_closed) StatusText.Text = message;
         });
 
         try
         {
-            var report = await Task.Run(() => SlownessScanner.Scan(_config, progress, token), token);
+            var report = await Task.Run(() => SlownessScanner.ScanAsync(_config, progress, token), token);
 
             if (_closed || token.IsCancellationRequested) return;
 
             foreach (var finding in report.Findings)
-                _rows.Add(new FindingRow(finding));
+                _rows.Add(new FindingRow(finding, _engine is not null));
 
             VerdictText.Text = report.Verdict;
             VerdictText.Foreground = report.CriticalCount > 0
@@ -85,16 +86,19 @@ public partial class DiagnosticsWindow : Window
         }
         catch (OperationCanceledException)
         {
-            StatusText.Text = "Verificação cancelada.";
+            if (!_closed) StatusText.Text = "Verificação cancelada.";
         }
         catch (Exception ex)
         {
+            if (_closed) return;
             VerdictText.Text = "Não foi possível concluir a verificação";
             VerdictText.Foreground = CriticalBrush;
             StatusText.Text = ex.Message;
         }
         finally
         {
+            if (ReferenceEquals(_cts, cts)) _cts = null;
+            cts.Dispose();
             _busy = false;
             if (!_closed) SetBusy(false);
         }
@@ -103,8 +107,6 @@ public partial class DiagnosticsWindow : Window
     private void CancelScan()
     {
         try { _cts?.Cancel(); } catch { }
-        try { _cts?.Dispose(); } catch { }
-        _cts = null;
     }
 
     private void SetBusy(bool busy)
@@ -131,13 +133,16 @@ public partial class DiagnosticsWindow : Window
                 _ = ScanAsync();
                 break;
 
-            case "cleanup" when _engine is not null:
-                new DeepCleanWindow(_config, _engine) { Owner = this }.ShowDialog();
-                _ = ScanAsync();
-                break;
+            case "cleanup":
+                if (_engine is null)
+                {
+                    MessageBox.Show(this,
+                        "A limpeza profunda precisa do motor de monitoramento e não está disponível neste contexto.",
+                        "Limpeza profunda", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
 
-            case "largefiles":
-                new LargeFilesWindow { Owner = this }.ShowDialog();
+                new DeepCleanWindow(_config, _engine) { Owner = this }.ShowDialog();
                 _ = ScanAsync();
                 break;
 
@@ -183,7 +188,11 @@ public partial class DiagnosticsWindow : Window
 /// <summary>Linha da verificação de lentidão.</summary>
 public sealed class FindingRow
 {
-    public FindingRow(DiagnosticFinding finding) => Finding = finding;
+    public FindingRow(DiagnosticFinding finding, bool canOpenCleanup = true)
+    {
+        Finding = finding;
+        _canOpenCleanup = canOpenCleanup;
+    }
 
     public DiagnosticFinding Finding { get; }
 
@@ -197,8 +206,17 @@ public sealed class FindingRow
     public Visibility AdviceVisibility =>
         string.IsNullOrWhiteSpace(Finding.Advice) ? Visibility.Collapsed : Visibility.Visible;
 
-    public Visibility ActionVisibility =>
-        string.IsNullOrWhiteSpace(Finding.ActionText) ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ActionVisibility
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Finding.ActionText)) return Visibility.Collapsed;
+            if (Finding.ActionId == "cleanup" && !_canOpenCleanup) return Visibility.Collapsed;
+            return Visibility.Visible;
+        }
+    }
+
+    private readonly bool _canOpenCleanup;
 
     public string BadgeText => Finding.Severity switch
     {
