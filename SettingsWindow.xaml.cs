@@ -143,6 +143,9 @@ public partial class SettingsWindow : Window
     private void OpenLargeFiles_Click(object sender, RoutedEventArgs e) =>
         new LargeFilesWindow { Owner = this }.ShowDialog();
 
+    private void OpenBloatware_Click(object sender, RoutedEventArgs e) =>
+        new BloatwareWindow { Owner = this }.ShowDialog();
+
     private void OpenNotes_Click(object sender, RoutedEventArgs e) =>
         new NotesWindow { Owner = this }.ShowDialog();
 

@@ -14,7 +14,7 @@ public sealed class TrayIcon : IDisposable
     public System.Windows.Media.ImageSource WindowIcon { get; }
 
     public TrayIcon(Action open, Action optimize, Action deepClean, Action startup,
-        Action diagnostics, Action largeFiles, Action flushDns, Action toggleWidget,
+        Action diagnostics, Action largeFiles, Action bloatware, Action flushDns, Action toggleWidget,
         Action toggleAutomation, Action settings, Action exit, Action notes, Action versions)
     {
         _icon = AppIcons.LoadTrayIcon();

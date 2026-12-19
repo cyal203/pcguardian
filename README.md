@@ -29,7 +29,7 @@ Também disponível:
 - **Otimizar agora** (RAM+CPU+disco), **Boost (RAM+CPU)** rápido, pausar a automação e, na lista de
   processos, reduzir prioridade, **congelar/descongelar** ou encerrar um processo manualmente.
 - **Ferramentas rápidas** (menu no painel): limpeza profunda, verificação de lentidão, inicialização,
-  arquivos grandes, cache DNS, renovar IP e redefinir rede (avançado).
+  arquivos grandes, apps pr�-instalados (bloatware), cache DNS, renovar IP e redefinir rede (avançado).
 - **Limpeza profunda** sob demanda: temporários, relatórios de erro, caches de shaders, miniaturas,
   cache de Internet, cache da Microsoft Store, caches de **Discord/Slack/Teams**, cache do Windows
   Update, despejos de memória, logs de manutenção, cache DNS, lixeira e caches de **Opera, Edge,
@@ -41,12 +41,12 @@ Também disponível:
   (**Pesado**, **Atualizador**, **Manter ativo**, **Quebrado** ou **Normal**), destino e assinatura, e
   permite **desativar e reativar** programas sem apagar nada (registro com backup + atalhos com sufixo
   `.disabled`).
-- **Arquivos grandes**: analisa o perfil do usuário ou qualquer pasta e lista os maiores arquivos,
-  com opção de abrir a pasta ou enviar para a lixeira.
-- **Cache DNS** com um clique e **modo eficiência do Windows (EcoQoS)** aplicado aos processos
-  aliviados — recursos que os utilitários comerciais vendem como “turbo”.
-- **Limpeza semanal automática** (uma vez a cada 7 dias), executada na próxima inicialização caso o
-  PC estivesse desligado na hora marcada.
+- **Arquivos grandes**: analisa o perfil do usu�rio ou qualquer pasta e lista os maiores arquivos,
+  com op��o de enviar para a Lixeira ou pular a pasta do pr�prio app.
+- **Apps pr�-instalados (bloatware)**: lista apps Appx remov�veis (Microsoft/pr�-instalados) e permite
+  desinstalar os selecionados. Antes da remo��o pode criar um **ponto de restaura��o** do Windows
+  (recomendado) e tamb�m remover o pacote provisionado para novos usu�rios. Nada � removido sem confirma��o.
+
 - **Widget na área de trabalho**: recolhido num canto do monitor (só CPU, RAM e disco) ou expandido
   com os três medidores; arraste para onde quiser, com transparência ajustável e opção de ficar
   sempre visível. Pode **recolher automaticamente** no canto ao tirar o mouse. Modo e posição ficam salvos.

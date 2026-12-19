@@ -68,7 +68,7 @@ public partial class MainWindow : Window
         LogList.ItemsSource = _log;
 
         _tray = new TrayIcon(ShowFromTray, () => _engine.OptimizeNow(), OpenDeepClean,
-            OpenStartup, OpenDiagnostics, OpenLargeFiles, FlushDns,
+            OpenStartup, OpenDiagnostics, OpenLargeFiles, OpenBloatware, FlushDns,
             ToggleWidget, ToggleAutomation, OpenSettings, ExitApp, () => OpenNotes(),
             OpenVersions);
         Icon = _tray.WindowIcon;
@@ -662,6 +662,22 @@ public partial class MainWindow : Window
         btn.ContextMenu.IsOpen = true;
     }
 
+    private bool _bloatwareOpen;
+    public void OpenBloatware()
+    {
+        if (Dispatcher.HasShutdownStarted || _bloatwareOpen) return;
+        _bloatwareOpen = true;
+        try
+        {
+            var dialog = new BloatwareWindow();
+            if (IsVisible) { dialog.Owner = this; dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner; }
+            else { dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen; }
+            dialog.ShowDialog();
+        }
+        finally { _bloatwareOpen = false; }
+    }
+
+    private void Bloatware_Click(object sender, RoutedEventArgs e) => OpenBloatware();
     private void Startup_Click(object sender, RoutedEventArgs e) => OpenStartup();
     private void LargeFiles_Click(object sender, RoutedEventArgs e) => OpenLargeFiles();
     private void FlushDnsMenu_Click(object sender, RoutedEventArgs e) => FlushDns();

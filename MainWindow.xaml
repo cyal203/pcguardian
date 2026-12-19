@@ -94,6 +94,7 @@
                             <MenuItem Header="Verificar lentidão..." Click="Diagnostics_Click" />
                             <MenuItem Header="Inicialização do Windows..." Click="Startup_Click" />
                             <MenuItem Header="Arquivos grandes..." Click="LargeFiles_Click" />
+                            <MenuItem Header="Apps pré-instalados (bloatware)..." Click="Bloatware_Click" />
                             <Separator />
                             <MenuItem Header="Limpar cache DNS" Click="FlushDnsMenu_Click" />
                             <MenuItem Header="Renovar IP (liberar/renovar)" Click="RenewIp_Click" />

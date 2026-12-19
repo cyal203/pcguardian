@@ -151,6 +151,20 @@
                                     FontSize="11.5" Padding="10,6" Click="OpenLargeFiles_Click" VerticalAlignment="Center" />
                         </Grid>
 
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="Apps pré-instalados (bloatware)" FontSize="12.5" />
+                                <TextBlock Text="Remova apps da Microsoft que você não usa (com opção de ponto de restauração)"
+                                           Foreground="{StaticResource Faint}" FontSize="10.5" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Ghost}" Content="Abrir…"
+                                    FontSize="11.5" Padding="10,6" Click="OpenBloatware_Click" VerticalAlignment="Center" />
+                        </Grid>
+
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

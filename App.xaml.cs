@@ -70,6 +70,7 @@ public partial class App : Application
         var restored = e.Args.Any(a => a.Equals("--restored", StringComparison.OrdinalIgnoreCase));
         var versions = e.Args.Any(a => a.Equals("--versions", StringComparison.OrdinalIgnoreCase));
         var diagnose = e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase));
+        var bloatware = e.Args.Any(a => a.Equals("--bloatware", StringComparison.OrdinalIgnoreCase));
         var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) ||
                         cleanup || startup || largeFiles || dns || notes || versions || diagnose;
         var startHidden = !forceShow &&
