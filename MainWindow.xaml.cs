@@ -62,7 +62,11 @@ public partial class MainWindow : Window
         // O ranking de processos só interessa com o painel visível: enumerar
         // centenas de processos a cada segundo custa CPU e memória à toa.
         _engine.TrackProcesses = IsVisible;
-        IsVisibleChanged += (_, _) => _engine.TrackProcesses = IsVisible;
+        IsVisibleChanged += (_, _) =>
+        {
+            _engine.TrackProcesses = IsVisible;
+            if (IsVisible && _last is not null) UpdateUi(_last);
+        };
 
         ProcList.ItemsSource = _rows;
         LogList.ItemsSource = _log;
@@ -103,9 +107,16 @@ public partial class MainWindow : Window
     {
         _last = snapshot;
 
+        // Painel oculto na bandeja: evita custo de UI (medidores, texto e histórico)
+        // a cada segundo. O widget e o motor continuam atualizando por conta própria.
+        if (!IsVisible) return;
+
         if (!Dispatcher.CheckAccess())
         {
-            Post(() => UpdateUi(snapshot));
+            Post(() =>
+            {
+                if (IsVisible) UpdateUi(snapshot);
+            });
             return;
         }
 

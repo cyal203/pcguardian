@@ -72,7 +72,7 @@ public partial class App : Application
         var diagnose = e.Args.Any(a => a.Equals("--diagnose", StringComparison.OrdinalIgnoreCase));
         var bloatware = e.Args.Any(a => a.Equals("--bloatware", StringComparison.OrdinalIgnoreCase));
         var forceShow = e.Args.Any(a => a.Equals("--show", StringComparison.OrdinalIgnoreCase)) ||
-                        cleanup || startup || largeFiles || dns || notes || versions || diagnose;
+                        cleanup || startup || largeFiles || dns || notes || versions || diagnose || bloatware;
         var startHidden = !forceShow &&
                           (e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase))
                            || config.StartMinimized);
@@ -112,6 +112,9 @@ public partial class App : Application
 
         if (diagnose)
             Dispatcher.BeginInvoke(window.OpenDiagnostics);
+
+        if (bloatware)
+            Dispatcher.BeginInvoke(window.OpenBloatware);
 
         if (restored)
             Dispatcher.BeginInvoke(window.ShowRestoredNotice);

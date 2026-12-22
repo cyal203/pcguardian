@@ -30,6 +30,7 @@ public sealed class SystemMonitor
     private readonly Dictionary<int, (TimeSpan Cpu, DateTime At)> _processCache = new();
     private bool _hasCpuBaseline;
     private IReadOnlyList<ProcessSample> _processSnapshot = Array.Empty<ProcessSample>();
+    private IReadOnlyList<ProcessSample> _topProcesses = Array.Empty<ProcessSample>();
 
     public SystemMonitor(AppConfig config)
     {
@@ -76,7 +77,13 @@ public sealed class SystemMonitor
 
         // A primeira amostra (ou o painel aberto) sempre lê a lista completa.
         if (TrackProcesses || _processSnapshot.Count == 0)
+        {
             _processSnapshot = SampleProcesses(now);
+            _topProcesses = _processSnapshot
+                .OrderByDescending(p => p.RamMb)
+                .Take(9)
+                .ToList();
+        }
 
         var processes = _processSnapshot;
 
@@ -95,10 +102,7 @@ public sealed class SystemMonitor
             ProcessCount = processes.Count,
             CpuCores = Environment.ProcessorCount,
             Uptime = TimeSpan.FromMilliseconds(Environment.TickCount64),
-            TopProcesses = processes
-                .OrderByDescending(p => p.RamMb)
-                .Take(9)
-                .ToList()
+            TopProcesses = _topProcesses
         };
     }
 

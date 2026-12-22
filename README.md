@@ -214,6 +214,7 @@ O projeto mantém uma rotina de pesquisa periódica por melhorias e correções:
 | `--startup` | Abre o gerenciador de inicialização |
 | `--diagnose` | Abre a verificação de lentidão (somente leitura) |
 | `--largefiles` | Abre a análise de arquivos grandes |
+| `--bloatware` | Abre a lista de apps pré-instalados (bloatware) |
 | `--dns` | Limpa o cache DNS e mostra o resultado |
 | `--notes` | Abre as notas da versão instalada |
 | `--versions` | Abre a tela de versões e backup |

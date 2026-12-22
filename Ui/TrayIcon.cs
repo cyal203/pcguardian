@@ -30,13 +30,14 @@ public sealed class TrayIcon : IDisposable
 
         menu.Items.Add(new WinForms.ToolStripMenuItem("Abrir painel", null, (_, _) => open()));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Otimizar agora", null, (_, _) => optimize()));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Limpeza profunda…", null, (_, _) => deepClean()));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Inicialização do Windows…", null, (_, _) => startup()));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Verificar lentidão…", null, (_, _) => diagnostics()));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Arquivos grandes…", null, (_, _) => largeFiles()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Limpeza profunda...", null, (_, _) => deepClean()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Inicialização do Windows...", null, (_, _) => startup()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Verificar lentidão...", null, (_, _) => diagnostics()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Arquivos grandes...", null, (_, _) => largeFiles()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Apps pré-instalados (bloatware)...", null, (_, _) => bloatware()));
         menu.Items.Add(new WinForms.ToolStripMenuItem("Limpar cache DNS", null, (_, _) => flushDns()));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Novidades da versão…", null, (_, _) => notes()));
-        menu.Items.Add(new WinForms.ToolStripMenuItem("Versões e backup…", null, (_, _) => versions()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Novidades da versão...", null, (_, _) => notes()));
+        menu.Items.Add(new WinForms.ToolStripMenuItem("Versões e backup...", null, (_, _) => versions()));
 
         _widgetItem = new WinForms.ToolStripMenuItem("Ocultar widget", null, (_, _) => toggleWidget());
         menu.Items.Add(_widgetItem);
@@ -118,4 +119,3 @@ public sealed class TrayIcon : IDisposable
             System.Drawing.Color.FromArgb(17, 24, 39);
     }
 }
-
