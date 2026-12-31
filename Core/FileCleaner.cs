@@ -77,7 +77,7 @@ internal static class FileCleaner
 
             if (recursive)
             {
-                foreach (var sub in SafeDirectories(dir))
+                foreach (var sub in SafeDirectories(dir, stats))
                 {
                     try
                     {
@@ -96,7 +96,7 @@ internal static class FileCleaner
                 }
             }
 
-            foreach (var file in SafeFiles(dir, pattern))
+            foreach (var file in SafeFiles(dir, pattern, stats))
             {
                 if (stats.Files + stats.Skipped >= maxFiles)
                 {
@@ -140,7 +140,7 @@ internal static class FileCleaner
 
                 try
                 {
-                    if (!Directory.EnumerateFileSystemEntries(dir).Any())
+                    if (IsDirectoryEmpty(dir))
                         Directory.Delete(dir);
                 }
                 catch
@@ -151,6 +151,95 @@ internal static class FileCleaner
         }
 
         return stats;
+    }
+
+    private static IEnumerable<string> SafeDirectories(string dir, CleanStats stats)
+    {
+        IEnumerator<string>? enumerator = null;
+        try
+        {
+            enumerator = Directory.EnumerateDirectories(dir).GetEnumerator();
+        }
+        catch
+        {
+            stats.Errors++;
+            yield break;
+        }
+
+        try
+        {
+            while (true)
+            {
+                string current;
+                try
+                {
+                    if (!enumerator.MoveNext()) yield break;
+                    current = enumerator.Current;
+                }
+                catch
+                {
+                    stats.Errors++;
+                    yield break;
+                }
+
+                yield return current;
+            }
+        }
+        finally
+        {
+            enumerator.Dispose();
+        }
+    }
+
+    private static IEnumerable<string> SafeFiles(string dir, string pattern, CleanStats stats)
+    {
+        IEnumerator<string>? enumerator = null;
+        try
+        {
+            enumerator = Directory.EnumerateFiles(dir, pattern).GetEnumerator();
+        }
+        catch
+        {
+            stats.Errors++;
+            yield break;
+        }
+
+        try
+        {
+            while (true)
+            {
+                string current;
+                try
+                {
+                    if (!enumerator.MoveNext()) yield break;
+                    current = enumerator.Current;
+                }
+                catch
+                {
+                    stats.Errors++;
+                    yield break;
+                }
+
+                yield return current;
+            }
+        }
+        finally
+        {
+            enumerator.Dispose();
+        }
+    }
+
+    private static bool IsDirectoryEmpty(string dir)
+    {
+        try
+        {
+            using var entries = Directory.EnumerateFileSystemEntries(dir).GetEnumerator();
+            return !entries.MoveNext();
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static bool IsProtected(string path)
@@ -180,16 +269,5 @@ internal static class FileCleaner
             return Array.Empty<string>();
         }
     }
-
-    private static string[] SafeDirectories(string dir)
-    {
-        try { return Directory.GetDirectories(dir); }
-        catch { return Array.Empty<string>(); }
-    }
-
-    private static string[] SafeFiles(string dir, string pattern)
-    {
-        try { return Directory.GetFiles(dir, pattern); }
-        catch { return Array.Empty<string>(); }
-    }
 }
+

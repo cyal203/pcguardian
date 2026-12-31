@@ -265,7 +265,10 @@ public sealed class Optimizer
         List<ThrottleEntry> expired;
         lock (_throttleLock)
         {
+            if (_throttled.Count == 0) return 0;
+
             expired = _throttled.Where(t => t.RestoreAt <= DateTime.UtcNow).ToList();
+            if (expired.Count == 0) return 0;
             foreach (var entry in expired) _throttled.Remove(entry);
         }
 

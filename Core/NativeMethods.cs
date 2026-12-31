@@ -157,19 +157,17 @@ internal static class NativeMethods
 
         try
         {
-            var mask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
-                       PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+            // Alguns builds do Windows 10 aceitam apenas o bit de velocidade de execução.
+            // Tentamos primeiro a máscara completa; se a API recusar, tentamos só o bit
+            // de execução para manter compatibilidade sem silenciar a prioridade reduzida.
+            var fullMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED |
+                           PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+            var executionOnly = PROCESS_POWER_THROTTLING_EXECUTION_SPEED;
 
-            var state = new PROCESS_POWER_THROTTLING_STATE
-            {
-                Version = 1,
-                ControlMask = mask,
-                StateMask = enabled ? mask : 0
-            };
+            if (TryApplyPowerThrottling(handle, fullMask, enabled))
+                return true;
 
-            return SetProcessInformation(
-                handle, ProcessPowerThrottling, ref state,
-                Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
+            return TryApplyPowerThrottling(handle, executionOnly, enabled);
         }
         catch
         {
@@ -179,6 +177,20 @@ internal static class NativeMethods
         {
             CloseHandle(handle);
         }
+    }
+
+    private static bool TryApplyPowerThrottling(IntPtr handle, uint mask, bool enabled)
+    {
+        var state = new PROCESS_POWER_THROTTLING_STATE
+        {
+            Version = 1,
+            ControlMask = mask,
+            StateMask = enabled ? mask : 0
+        };
+
+        return SetProcessInformation(
+            handle, ProcessPowerThrottling, ref state,
+            Marshal.SizeOf<PROCESS_POWER_THROTTLING_STATE>());
     }
 
     // ---------- Lista de standby ----------

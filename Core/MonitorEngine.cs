@@ -175,9 +175,12 @@ public sealed class MonitorEngine : IDisposable
 
                 Raise(SampleReady, snapshot);
 
+                // Sempre devolve prioridades expiradas, mesmo com a automação pausada,
+                // para não deixar processos aliviados presos em baixa prioridade.
+                _optimizer.RestoreExpiredPriorities();
+
                 if (AutomationEnabled)
                 {
-                    _optimizer.RestoreExpiredPriorities();
                     Evaluate(snapshot);
                     CheckWeeklyCleanup();
                 }
